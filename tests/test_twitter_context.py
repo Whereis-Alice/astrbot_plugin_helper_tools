@@ -11,7 +11,6 @@ from astrbot.core.agent.message import (
     ImageURLPart,
     Message,
     TextPart,
-    dump_messages_with_checkpoints,
 )
 from mcp.types import ImageContent, TextContent
 
@@ -30,6 +29,8 @@ from astrbot_plugin_helper_tools.twitter_service import (
     TwitterService,
     request_has_twitter_context,
 )
+
+from . import dump_history
 
 MAIN_PATH = Path(__file__).resolve().parents[1] / "main.py"
 
@@ -137,7 +138,7 @@ class TwitterContextHookTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(
             all(getattr(part, "_no_save", False) for part in request.extra_user_content_parts)
         )
-        persisted = dump_messages_with_checkpoints(
+        persisted = dump_history(
             [Message(role="user", content=request.extra_user_content_parts)]
         )
         self.assertEqual(persisted[0]["content"], [])

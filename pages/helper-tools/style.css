@@ -497,7 +497,10 @@ body[data-theme="light"] .brand-mark .ht-v-light { display: inline; }
 .config-toolbar-actions .quiet-action { min-height: 34px; padding: 0 9px; font-size: 12px; }
 .toolbar-summary { margin-left: auto; color: var(--faint); font-size: 12px; white-space: nowrap; }
 .config-note { margin: 15px 0 0; padding: 11px 13px; border-left: 3px solid var(--pink); background: var(--pink-soft); color: var(--muted); font-size: 12px; }
-.config-modules { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 12px; margin-top: 18px; }
+.config-modules { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 24px; margin-top: 18px; }
+.config-category { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.config-category-title { margin: 0; color: var(--text); font-size: 15px; }
+.config-category[hidden], #config-empty[hidden] { display: none; }
 .config-module { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .config-module[hidden] { display: none; }
 .config-module > summary { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 12px 16px; cursor: pointer; list-style: none; }
@@ -515,7 +518,11 @@ input:not([type="checkbox"]):not([type="file"]), select, textarea { width: 100%;
 input:not([type="checkbox"]):not([type="file"]), select { min-height: 38px; padding: 0 10px; } textarea { min-height: 92px; padding: 9px 10px; resize: vertical; line-height: 1.45; }
 input::placeholder, textarea::placeholder { color: var(--faint); } select option { background: var(--surface-raised); color: var(--text); }
 .bool-control { display: flex; align-items: center; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); color: var(--muted); cursor: pointer; }.bool-control input { width: 15px; height: 15px; margin: 0 8px 0 0; accent-color: var(--cyan); }.bool-control:has(input:checked) { border-color: rgba(52, 224, 176, 0.52); color: var(--text); background: var(--cyan-soft); }
-.nested-block { grid-column: 1 / -1; padding: 15px 0 2px; border-top: 1px solid var(--line); }.nested-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: -2px; }.nested-title strong { font-size: 14px; }.nested-title small { color: var(--faint); font-size: 11px; }
+.nested-block { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.nested-title { padding: 4px 0; cursor: pointer; }
+.nested-title::marker { color: var(--cyan); }
+.nested-title strong { margin-left: 4px; font-size: 14px; }
+.nested-title small { float: right; margin-left: 12px; color: var(--faint); font-size: 11px; }
 .list-control textarea { min-height: 100px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }
 .secret-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }.secret-clear { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; font-size: 12px; white-space: nowrap; }.secret-clear input { accent-color: var(--pink); }
 .file-control { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 38px; padding: 7px 9px; border: 1px dashed var(--line); border-radius: 7px; background: var(--surface-soft); }.file-control input[type="file"] { max-width: 220px; color: var(--muted); font-size: 12px; }.file-state { color: var(--muted); font-size: 12px; }.file-state.ready { color: var(--green); }.file-clear { min-height: 28px; margin-left: auto; padding: 0 8px; border: 1px solid rgba(251, 113, 133, 0.4); background: transparent; color: var(--red); font-size: 11px; }

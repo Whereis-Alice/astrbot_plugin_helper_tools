@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import astrbot.api.message_components as Comp
-from astrbot.core.agent.message import Message, TextPart, dump_messages_with_checkpoints
+from astrbot.core.agent.message import Message, TextPart
 
 from astrbot_plugin_helper_tools.main import HelperToolsPlugin
 from astrbot_plugin_helper_tools.poke_service import (
@@ -22,6 +22,8 @@ from astrbot_plugin_helper_tools.poke_service import (
     mark_synthetic_command_messages_temporary,
     normalize_poke_cron_expression,
 )
+
+from . import dump_history
 
 
 class FakeQueue:
@@ -714,7 +716,7 @@ class PokeServiceTests(unittest.IsolatedAsyncioTestCase):
         marked = mark_synthetic_command_messages_temporary(event, run_context)
 
         self.assertEqual(marked, 2)
-        persisted = dump_messages_with_checkpoints(run_context.messages)
+        persisted = dump_history(run_context.messages)
         self.assertEqual(persisted[0]["content"][0]["text"], "earlier")
         self.assertEqual(persisted[1]["content"], [])
         self.assertEqual(persisted[2]["content"], [])
@@ -729,7 +731,7 @@ class PokeServiceTests(unittest.IsolatedAsyncioTestCase):
         marked = mark_poke_agent_messages_temporary(event, run_context)
 
         self.assertEqual(marked, 2)
-        persisted = dump_messages_with_checkpoints(run_context.messages)
+        persisted = dump_history(run_context.messages)
         self.assertEqual(persisted[0]["content"], [])
         self.assertEqual(persisted[1]["content"], [])
 

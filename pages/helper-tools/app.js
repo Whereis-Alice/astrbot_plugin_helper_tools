@@ -393,46 +393,58 @@ function renderRecentActivity(records) {
 
 function renderConfig() {
   const target = byId("config-modules");
+  const openModules = new Map([...state.moduleNodes].map(([key, node]) => [key, node.open]));
   target.replaceChildren();
   state.moduleNodes.clear();
   if (!state.data) return;
   const schema = state.data.schema || {};
-  Object.entries(schema).forEach(([moduleKey, entry], index) => {
+  const categories = new Map();
+  for (const module of state.data.modules || []) {
+    const moduleKey = module.key;
+    const entry = schema[moduleKey];
+    if (!entry) continue;
+    const category = module.category || "其他设置";
+    if (!categories.has(category)) {
+      const section = el("section", "config-category");
+      const heading = el("h2", "config-category-title", category);
+      heading.id = `config-category-${categories.size}`;
+      section.setAttribute("aria-labelledby", heading.id);
+      section.append(heading);
+      target.append(section);
+      categories.set(category, section);
+    }
     const details = el("details", "config-module");
-    details.open = index < 2 || moduleKey === "webui";
+    details.open = openModules.get(moduleKey) ?? entry.collapsed !== true;
     const summary = el("summary");
     const copy = el("div", "module-summary-copy");
-    copy.append(el("strong", "", displayTitle(entry.description, moduleKey)));
+    copy.append(el("strong", "", displayTitle(module.title, moduleKey)));
     copy.append(el("small", "", moduleSummaryText(entry)));
     summary.append(copy);
-    const meta = el("span", "module-summary-meta", `${fieldCount(entry)} 项设置`);
+    const meta = el("span", "module-summary-meta", `${module.field_count} 项设置`);
     summary.append(meta);
     const body = el("div", "module-body");
     const rootNode = renderNode(entry, state.data.config?.[moduleKey], [moduleKey], { topLevel: true });
     const enabledNode = rootNode._children?.get("enabled");
     if (enabledNode?._control) {
       const toggle = el("label", "module-enable");
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = Boolean(enabledNode._control.checked);
-      checkbox.addEventListener("click", (event) => event.stopPropagation());
+      const checkbox = enabledNode._control;
+      checkbox.setAttribute("aria-label", displayTitle(enabledNode._entry.description, module.title));
       checkbox.addEventListener("change", () => {
-        enabledNode._control.checked = checkbox.checked;
         setDirty(true);
         filterConfigModules();
       });
       toggle.append(checkbox, el("span", "", "启用"));
+      enabledNode.remove();
       toggle.addEventListener("click", (event) => event.stopPropagation());
       summary.append(toggle);
     }
     body.append(rootNode);
     details.append(summary, body);
     details.dataset.search = normalizeSearch(`${moduleKey} ${entry.description || ""} ${collectSchemaText(entry)}`);
-    details._moduleKey = moduleKey;
     details._rootNode = rootNode;
-    target.append(details);
+    categories.get(category).append(details);
     state.moduleNodes.set(moduleKey, details);
-  });
+  }
   filterConfigModules();
 }
 
@@ -445,13 +457,17 @@ function moduleSummaryText(entry) {
 }
 
 function collectSchemaText(entry) {
+  if (entry.invisible) return "";
   const own = `${entry.description || ""} ${entry.hint || ""}`;
-  const children = entry.items ? Object.values(entry.items).map(collectSchemaText).join(" ") : "";
-  const templates = entry.templates ? Object.values(entry.templates).map(collectSchemaText).join(" ") : "";
+  const children = Object.entries(entry.items || {})
+    .filter(([, child]) => !child.invisible)
+    .map(([key, child]) => `${key} ${collectSchemaText(child)}`).join(" ");
+  const templates = Object.values(entry.templates || {}).map(collectSchemaText).join(" ");
   return `${own} ${children} ${templates}`;
 }
 
 function fieldCount(entry) {
+  if (entry.invisible) return 0;
   if (entry.type === "object") return Object.values(entry.items || {}).reduce((sum, item) => sum + fieldCount(item), 0);
   if (entry.type === "template_list") return Object.values(entry.templates || {}).reduce((sum, item) => sum + fieldCount(item), 0);
   return 1;
@@ -467,22 +483,26 @@ function renderNode(entry, value, path, options = {}) {
 
   if (type === "object") {
     node._children = new Map();
+    let container = node;
     if (!options.topLevel) {
-      const titleRow = el("div", "nested-title");
+      container = el("details", "nested-block");
+      container.open = entry.collapsed !== true;
+      const titleRow = el("summary", "nested-title");
       titleRow.append(el("strong", "", displayTitle(entry.description, path.at(-1) || "配置")));
       const count = fieldCount(entry);
       titleRow.append(el("small", "", `${count} 项`));
-      node.append(titleRow);
-      if (entry.hint) node.append(hintNode(entry.hint));
-      node.classList.add("nested-block");
+      container.append(titleRow);
+      if (entry.hint) container.append(hintNode(entry.hint));
+      node.append(container);
     }
     const grid = el("div", "field-grid");
     Object.entries(entry.items || {}).forEach(([key, child]) => {
+      if (child.invisible) return;
       const childNode = renderNode(child, value?.[key], [...path, key]);
       node._children.set(key, childNode);
       grid.append(childNode);
     });
-    node.append(grid);
+    container.append(grid);
     return node;
   }
 
@@ -855,12 +875,18 @@ function filterConfigModules() {
     if (show && query) details.open = true;
     if (show) visible += 1;
   });
+  byId("config-modules").querySelectorAll(".config-category").forEach((section) => {
+    section.hidden = !section.querySelector(".config-module:not([hidden])");
+  });
+  byId("config-empty").hidden = visible !== 0;
   byId("config-count").textContent = `显示 ${visible}/${state.moduleNodes.size} 个模块`;
 }
 
 function setConfigModulesOpen(open) {
   state.moduleNodes.forEach((details) => {
-    if (!details.hidden) details.open = open;
+    if (details.hidden) return;
+    details.open = open;
+    details.querySelectorAll("details.nested-block").forEach((group) => { group.open = open; });
   });
 }
 

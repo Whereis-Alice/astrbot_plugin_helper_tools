@@ -17,7 +17,6 @@ from astrbot.core.agent.message import (
     ImageURLPart,
     Message,
     TextPart,
-    dump_messages_with_checkpoints,
 )
 from astrbot.core.provider.entities import ProviderRequest
 from PIL import Image
@@ -28,6 +27,8 @@ from astrbot_plugin_helper_tools.reply_media_request import (
     UNAVAILABLE_MARKER,
     annotate_quoted_images,
 )
+
+from . import dump_history
 
 
 def image_data(color: str) -> str:
@@ -433,7 +434,7 @@ class ReplyMediaRequestTests(unittest.IsolatedAsyncioTestCase):
                     for p in provider_copy[0]["content"]
                 )
             )
-        history = dump_messages_with_checkpoints(rounds)
+        history = dump_history(rounds)
         self.assertFalse(any(PROVENANCE_MARKER in str(message) for message in history))
         self.assertEqual(
             [
@@ -505,7 +506,7 @@ class ReplyMediaRequestTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(content[index + 1]["type"], "image_url")
                 self.assertTrue(part["_no_save"])
                 self.assertTrue(content[index + 1]["_no_save"])
-        saved = dump_messages_with_checkpoints([Message.model_validate(serialized)])
+        saved = dump_history([Message.model_validate(serialized)])
         self.assertEqual(
             [
                 p["image_url"]["url"]

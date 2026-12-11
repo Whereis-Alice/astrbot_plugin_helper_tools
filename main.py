@@ -8,7 +8,7 @@ from typing import Any
 import astrbot.api.message_components as Comp
 from astrbot.api import AstrBotConfig, FunctionTool, logger
 from astrbot.api.event import AstrMessageEvent, filter
-from astrbot.api.star import Context, Star, StarTools, register
+from astrbot.api.star import Context, Star, StarTools
 from astrbot.core.agent.message import ImageURLPart, TextPart
 from astrbot.core.agent.run_context import ContextWrapper
 from astrbot.core.agent.tool import ToolSet
@@ -105,9 +105,7 @@ from .web_browser_service import (
 from .webui_service import HelperToolsDashboard
 
 PLUGIN_ID = "astrbot_plugin_helper_tools"
-PLUGIN_VERSION = "2.6.0"
-PLUGIN_DESC = "QQ / OneBot 辅助工具合集：防撤回、戳一戳、QQ 资料、壁纸、唤醒、网页与 X/Twitter 等能力。B 站与引用卡片解析已拆分为独立插件。"
-PLUGIN_REPO = "https://github.com/Whereis-Alice/astrbot_plugin_helper_tools"
+PLUGIN_VERSION = "2.7.0"
 
 ToolResult = str | CallToolResult
 _POKE_SYNTHETIC_CONTEXT_MARKER = "[戳一戳插件内部命令]"
@@ -1226,7 +1224,6 @@ class SearchCurrentGroupChatHistoryTool(FunctionTool[AstrAgentContext]):
         return f"{rendered}\n{card_note}" if card_note else rendered
 
 
-@register(PLUGIN_ID, "Huli3", PLUGIN_DESC, PLUGIN_VERSION, PLUGIN_REPO)
 class HelperToolsPlugin(Star):
     """LLM-callable non-media helper tools for AstrBot.
 
@@ -1744,8 +1741,7 @@ class HelperToolsPlugin(Star):
                 marker = BOT_REPLY_IMAGE_MARKER
                 event._helper_tools_reply_media_marker = marker
         pipeline = getattr(self, "reply_media_request_pipeline", None)
-        # Modern AstrBot chooses a visual provider after on_llm_request. Preserve
-        # its image_urls lane until final preparation has selected that provider.
+        # Leave image_urls intact until the provider and late request hooks have run.
         if not _final and pipeline is not None and pipeline.installed:
             if marker:
                 _append_reply_media_marker(request, BOT_REPLY_IMAGE_MARKER)

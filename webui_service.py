@@ -20,6 +20,11 @@ from astrbot.api import logger
 from quart import jsonify, request, send_file
 
 from .helper_utils import cfg, clean_text, extract_file_config_value, read_bool
+from .qq_features import (
+    QQ_GROUP_INFO_TOOL_NAME,
+    QQ_GROUP_MEMBER_LIST_TOOL_NAME,
+    QQ_GROUP_MEMBER_TOOL_NAME,
+)
 from .wallpaper_service import WallpaperService
 from .webui_activity import WebUiActivityLog
 from .webui_wallpaper import (
@@ -165,11 +170,11 @@ class HelperToolsDashboard:
                     incoming,
                     payload.get("wallpaper_config_snapshot"),
                 )
-                changed_modules: list[str] = []
+                updates: dict[str, Any] = {}
                 for module_name, schema_entry in self._schema.items():
                     if module_name not in incoming:
                         continue
-                    old_value = deepcopy(current.get(module_name))
+                    old_value = current.get(module_name)
                     next_value = self._coerce_value(
                         schema_entry,
                         incoming[module_name],
@@ -177,10 +182,10 @@ class HelperToolsDashboard:
                         (module_name,),
                     )
                     if old_value != next_value:
-                        current[module_name] = next_value
-                        changed_modules.append(module_name)
-                if changed_modules:
-                    self._save_plugin_config()
+                        updates[module_name] = next_value
+                changed_modules = list(updates)
+                if updates:
+                    self._save_config_updates(updates)
                     tools_updated = self._refresh_registered_llm_tools(changed_modules)
             except DashboardValidationError as exc:
                 return self._error(str(exc), 400)
@@ -214,10 +219,11 @@ class HelperToolsDashboard:
         if theme not in {"dark", "light"}:
             return self._error("主题只能是夜间或普通。", 400)
         async with self._lock:
-            section = self._ensure_config_section("webui")
+            current = self._config_mapping().get("webui")
+            section = current.copy() if isinstance(current, dict) else {}
             section["dashboard_theme"] = theme
             try:
-                self._save_plugin_config()
+                self._save_config_updates({"webui": section})
             except Exception as exc:  # noqa: BLE001
                 logger.exception("[HelperTools/WebUI] theme save failed")
                 return self._error(f"主题保存失败：{type(exc).__name__}", 500)
@@ -809,13 +815,17 @@ class HelperToolsDashboard:
             return protected
         return incoming
 
-    def _ensure_config_section(self, key: str) -> dict[str, Any]:
+    def _save_config_updates(self, updates: dict[str, Any]) -> None:
         config = self._config_mapping()
-        section = config.get(key)
-        if not isinstance(section, dict):
-            section = {}
-            config[key] = section
-        return section
+        previous = {key: config[key] for key in updates if key in config}
+        config.update(updates)
+        try:
+            self._save_plugin_config()
+        except Exception:
+            config.update(previous)
+            for key in updates.keys() - previous.keys():
+                del config[key]
+            raise
 
     def _save_plugin_config(self) -> None:
         saver = getattr(self.plugin.config, "save_config", None)
@@ -866,6 +876,7 @@ class HelperToolsDashboard:
                     file_state,
                 )
                 for key, child in self._schema_items(schema_entry).items()
+                if not child.get("invisible")
             }
         if field_type == "template_list":
             templates = self._schema_templates(schema_entry)
@@ -905,10 +916,13 @@ class HelperToolsDashboard:
             if isinstance(value, dict) and "enabled" in self._schema_items(schema_entry):
                 enabled = read_bool(value.get("enabled"), True)
             description = clean_text(schema_entry.get("description", module_name))
+            category = clean_text(schema_entry.get("ui_category", ""))
+            title = description.removeprefix(f"{category} · ") if category else description
             items.append(
                 {
                     "key": module_name,
-                    "title": description or module_name,
+                    "title": title or module_name,
+                    "category": category,
                     "enabled": enabled,
                     "field_count": self._field_count(schema_entry),
                     "llm_tools": self._module_llm_tools(module_name),
@@ -1049,7 +1063,11 @@ class HelperToolsDashboard:
     def _module_tool_map() -> dict[str, tuple[str, ...]]:
         return {
             "qq_avatar": ("get_qq_avatar",),
-            "qq_member": ("get_qq_group_member_info",),
+            "qq_member": (
+                QQ_GROUP_MEMBER_TOOL_NAME,
+                QQ_GROUP_MEMBER_LIST_TOOL_NAME,
+                QQ_GROUP_INFO_TOOL_NAME,
+            ),
             "qq_profile": ("get_qq_profile",),
             "bot_profile": ("set_bot_qq_profile",),
             "voice": ("send_random_voice",),
@@ -1174,12 +1192,14 @@ class HelperToolsDashboard:
             existing = current if isinstance(current, dict) else {}
             output: dict[str, Any] = {}
             for key, child in self._schema_items(schema_entry).items():
-                output[key] = self._coerce_value(
-                    child,
-                    incoming.get(key, existing.get(key)),
-                    existing.get(key),
-                    (*path, key),
-                )
+                if child.get("invisible") or key not in incoming:
+                    output[key] = (
+                        deepcopy(existing[key]) if key in existing else self._default_value(child)
+                    )
+                else:
+                    output[key] = self._coerce_value(
+                        child, incoming[key], existing.get(key), (*path, key)
+                    )
             return output
         if field_type == "template_list":
             if not isinstance(incoming, list):
@@ -1471,6 +1491,8 @@ class HelperToolsDashboard:
 
     @classmethod
     def _field_count(cls, schema_entry: dict[str, Any]) -> int:
+        if schema_entry.get("invisible"):
+            return 0
         field_type = str(schema_entry.get("type", ""))
         if field_type == "object":
             return sum(cls._field_count(item) for item in cls._schema_items(schema_entry).values())

@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 from PIL import Image
 from quart import Quart
@@ -263,6 +264,68 @@ class DashboardApiTests(unittest.IsolatedAsyncioTestCase):
             "browse_webpage",
             {item["name"] for item in state["llm_tools"]},
         )
+
+    async def test_settings_are_grouped_and_include_all_registered_qq_member_tools(self) -> None:
+        active_names = {"get_qq_group_member_list", "get_qq_group_info"}
+        self.plugin._registered_llm_tools.extend(
+            SimpleNamespace(name=name, active=True) for name in sorted(active_names)
+        )
+        state = await self._state()
+        categories = list(dict.fromkeys(module["category"] for module in state["modules"]))
+        self.assertEqual(
+            categories, ["基础与控制台", "会话与上下文", "QQ 资料与互动", "网络查询", "媒体与趣味"]
+        )
+        self.assertEqual(
+            [name for name, field in state["schema"].items() if not field["collapsed"]],
+            ["general"],
+        )
+        self.assertTrue(state["schema"]["poke"]["items"]["scheduler"]["collapsed"])
+        self.assertNotIn("block_keywords_initialized", state["config"]["wake"])
+        listed_tools = {
+            item["name"] for item in state["llm_tools"] if item["module"] == "qq_member"
+        }
+        self.assertTrue(active_names.issubset(listed_tools))
+
+    async def test_partial_save_preserves_hidden_state_and_fills_missing_defaults(self) -> None:
+        self.config["wake"] = {"block_keywords_initialized": True, "block_keywords": []}
+
+        response = await self._save({
+            "wake": {"at_wake_enabled": False, "block_keywords_initialized": False},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.config["wake"]["at_wake_enabled"])
+        self.assertTrue(self.config["wake"]["block_keywords_initialized"])
+        self.assertEqual(self.config["wake"]["block_keywords"], [])
+        self.assertEqual(
+            self.config["wake"]["wake_words"],
+            self.dashboard._schema["wake"]["items"]["wake_words"]["default"],
+        )
+
+    async def test_invalid_later_module_leaves_all_config_unchanged(self) -> None:
+        before = deepcopy(dict(self.config))
+
+        response = await self._save({
+            "general": {"enabled": False},
+            "webui": {"dashboard_theme": "invalid"},
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(dict(self.config), before)
+        self.assertEqual(self.config.save_calls, 0)
+        self.assertEqual(self.plugin.refresh_calls, [])
+
+    async def test_disk_write_failure_restores_existing_and_new_modules(self) -> None:
+        before = deepcopy(dict(self.config))
+        with patch.object(self.config, "save_config", side_effect=OSError("disk failure")):
+            response = await self._save({
+                "general": {"enabled": False},
+                "qq_avatar": {"enabled": False},
+            })
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(dict(self.config), before)
+        self.assertEqual(self.plugin.refresh_calls, [])
 
     async def test_secret_keep_and_clear_are_safe(self) -> None:
         state = await self._state()

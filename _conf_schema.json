@@ -1,7 +1,10 @@
 {
   "general": {
     "type": "object",
-    "description": "【基础设置】",
+    "description": "基础与控制台 · 插件总开关",
+    "hint": "统一控制插件能力，并识别自定义 OneBot 平台名。",
+    "ui_category": "基础与控制台",
+    "collapsed": false,
     "items": {
       "enabled": {
         "type": "bool",
@@ -19,7 +22,10 @@
   },
   "webui": {
     "type": "object",
-    "description": "【控制台与运行记录】",
+    "description": "基础与控制台 · 控制台与运行记录",
+    "hint": "配置主题、运行记录保留期限和会话标识。",
+    "ui_category": "基础与控制台",
+    "collapsed": true,
     "items": {
       "dashboard_theme": {
         "type": "string",
@@ -61,215 +67,12 @@
       }
     }
   },
-  "perception": {
-    "type": "object",
-    "description": "【环境感知】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用当前对话环境感知",
-        "default": false,
-        "hint": "开启后，每次 LLM 请求都会附带当前时间、节假日、农历、平台等可信元数据；这些信息只用于本轮，不会写入后续会话历史。"
-      },
-      "log_mode": {
-        "type": "string",
-        "description": "感知信息写入后台日志的方式",
-        "options": [
-          "关闭",
-          "仅记录已注入",
-          "记录完整内容"
-        ],
-        "default": "仅记录已注入",
-        "hint": "“仅记录已注入”只显示会话标识和感知文本长度，不显示具体内容；会话标识通常包含平台和群号。“记录完整内容”还会显示交给模型的完整感知文本，可能包含群名或发送者 QQ 号。"
-      },
-      "timezone": {
-        "type": "string",
-        "description": "感知使用的时区",
-        "default": "Asia/Shanghai",
-        "hint": "例如 Asia/Shanghai、Asia/Tokyo 或 UTC。填写无效时区时会自动使用 Asia/Shanghai。"
-      },
-      "include_time": {
-        "type": "bool",
-        "description": "附带准确时间和时段",
-        "default": true
-      },
-      "include_holiday": {
-        "type": "bool",
-        "description": "附带中国法定节假日和调休信息",
-        "default": true,
-        "hint": "使用 chinese-calendar 的实际数据，不会用猜测日期冒充法定节假日。若该库尚未覆盖未来年份，会明确说明覆盖范围不足。"
-      },
-      "include_lunar": {
-        "type": "bool",
-        "description": "附带农历日期",
-        "default": true
-      },
-      "include_solar_term": {
-        "type": "bool",
-        "description": "附带二十四节气",
-        "default": true
-      },
-      "include_almanac": {
-        "type": "bool",
-        "description": "附带黄历宜忌（民俗参考）",
-        "default": false,
-        "hint": "黄历仅供娱乐和传统文化语境参考，不是医疗、法律、投资或现实决策依据。"
-      },
-      "include_platform": {
-        "type": "bool",
-        "description": "附带平台和群聊/私聊场景",
-        "default": true
-      },
-      "include_group_name": {
-        "type": "bool",
-        "description": "群聊时附带群名",
-        "default": true,
-        "hint": "仅在开启平台感知且群名可读取时生效；会优先读取消息携带的群名，缺失时才尝试调用适配器接口。"
-      },
-      "include_media_types": {
-        "type": "bool",
-        "description": "附带当前消息的图片、语音和视频类型",
-        "default": true
-      },
-      "include_sender_qq": {
-        "type": "bool",
-        "description": "附带当前发言者的真实 QQ 号",
-        "default": false,
-        "hint": "仅 QQ/OneBot 平台且发送者 ID 为数字时提供。开启后模型会知道当前消息实际来自哪个 QQ 号，可防止有人只靠文字冒充身份。"
-      },
-      "include_sender_group_profile": {
-        "type": "bool",
-        "description": "附带当前发言者在本群的资料",
-        "default": false,
-        "hint": "仅 QQ 群聊且适配器支持 OneBot 群成员查询时生效。会附带当前发言者的 QQ 号、QQ昵称、群昵称、群身份、群等级、群专属头衔、头衔到期和禁言到期信息；QQ昵称是公开昵称，不是实名认证姓名。开启后已包含 QQ 号，无需再单独开启“附带当前发言者的真实 QQ 号”。"
-      },
-      "include_bot_group_identity": {
-        "type": "bool",
-        "description": "附带 Bot 自己在当前群的身份和头衔",
-        "default": true,
-        "hint": "仅 QQ 群聊且当前适配器支持 OneBot 群成员查询时生效。模型会知道自己是普通群员、管理员还是群主，以及自己的群昵称、群等级和专属头衔；这不是当前发言者的信息。"
-      },
-      "group_name_cache_seconds": {
-        "type": "int",
-        "description": "群名缓存时长（秒）",
-        "default": 300,
-        "min": 0,
-        "max": 86400,
-        "hint": "设为 0 表示不缓存。"
-      },
-      "sender_group_profile_cache_seconds": {
-        "type": "int",
-        "description": "当前发言者群内资料缓存时长（秒）",
-        "default": 60,
-        "min": 0,
-        "max": 86400,
-        "hint": "默认 60 秒，避免群里每条消息都查询一次成员资料。设为 0 表示不缓存；成员改名、群名片、等级或头衔刚变化时可临时设为 0 或等待缓存到期。"
-      },
-      "bot_group_identity_cache_seconds": {
-        "type": "int",
-        "description": "Bot 群身份缓存时长（秒）",
-        "default": 60,
-        "min": 0,
-        "max": 86400,
-        "hint": "默认 60 秒，避免每条消息都查询一次群成员资料。设为 0 表示不缓存；刚调整管理员身份或专属头衔时，可临时设为 0 或等待缓存到期。"
-      }
-    }
-  },
-  "anti_revoke": {
-    "type": "object",
-    "description": "【QQ 防撤回】",
-    "hint": "仅支持 aiocqhttp/OneBot 群聊。开启后先缓存群消息，发生撤回时把原消息转发到配置的目标会话；默认关闭。",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 QQ 防撤回模块",
-        "default": false
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用撤回转发管理命令",
-        "default": true,
-        "hint": "管理员可使用“撤回转发”“取消撤回转发”“查看撤回转发”维护按群单独的通知目标。"
-      },
-      "monitor_groups": {
-        "type": "list",
-        "description": "监控群聊列表",
-        "default": [],
-        "hint": "留空表示监控所有 QQ 群；填写群号后只处理这些群。"
-      },
-      "ignore_senders": {
-        "type": "list",
-        "description": "忽略发送者 QQ 号",
-        "default": [],
-        "hint": "列表中的用户发送的消息不会缓存，也不会在撤回时恢复。"
-      },
-      "ignore_operators": {
-        "type": "list",
-        "description": "忽略撤回操作者 QQ 号",
-        "default": [],
-        "hint": "列表中的用户执行撤回时不发送通知。"
-      },
-      "target_receivers": {
-        "type": "list",
-        "description": "默认私聊通知 QQ 号",
-        "default": [],
-        "hint": "撤回恢复消息发送到这些私聊；留空表示不发送到私聊。按群单独配置后会优先使用按群目标。"
-      },
-      "target_groups": {
-        "type": "list",
-        "description": "默认群聊通知群号",
-        "default": [],
-        "hint": "撤回恢复消息发送到这些群；留空表示不发送到群聊。按群单独配置后会优先使用按群目标。"
-      },
-      "cache_expiration_seconds": {
-        "type": "int",
-        "description": "消息缓存保留时长（秒）",
-        "default": 300,
-        "min": 30,
-        "max": 86400,
-        "hint": "默认 300 秒（5 分钟）。需要保护较久前的消息可设为 3600（1 小时）或 86400（24 小时）；只对尚未过期的缓存生效，已清理的图片无法补回。磁盘用量随监控群消息量和保留时长增长，建议只监控需要的群。"
-      },
-      "max_cached_messages": {
-        "type": "int",
-        "description": "内存最多缓存消息数",
-        "default": 2000,
-        "min": 100,
-        "max": 20000,
-        "hint": "只限制内存中的消息数量。超出后仍保留磁盘消息和图片至缓存时限，撤回时自动从磁盘读取，不再提前删除图片。"
-      },
-      "max_message_bytes": {
-        "type": "int",
-        "description": "单条原始消息缓存上限（字节）",
-        "default": 2097152,
-        "min": 65536,
-        "max": 16777216,
-        "hint": "主要限制异常大的合并转发或媒体元数据；超过上限的消息不会缓存。"
-      },
-      "send_original_message": {
-        "type": "bool",
-        "description": "尝试重发撤回的原消息",
-        "default": true,
-        "hint": "撤回说明和原消息会尽量在同一条 QQ 消息中发送；图片会在原消息到达时保存短期快照。完整混合消息被适配器拒绝时会优先保留文字说明和已缓存图片，最后才降级为纯文字。"
-      },
-      "include_recall_header": {
-        "type": "bool",
-        "description": "发送撤回消息说明头",
-        "default": true,
-        "hint": "说明中包含群名、群号、发送者、撤回操作者和时间。"
-      },
-      "lookup_timeout_seconds": {
-        "type": "int",
-        "description": "缓存未命中时 get_msg 查询超时（秒）",
-        "default": 3,
-        "min": 1,
-        "max": 15,
-        "hint": "部分 OneBot 实现可在撤回后短时间内返回原消息，查询失败不会阻塞后续消息处理。"
-      }
-    }
-  },
   "wake": {
     "type": "object",
-    "description": "【唤醒增强】",
+    "description": "会话与上下文 · 唤醒增强",
+    "hint": "控制私聊、群聊、引用与 @ 唤醒，以及屏蔽、冷却和防抖。",
+    "ui_category": "会话与上下文",
+    "collapsed": true,
     "items": {
       "enabled": {
         "type": "bool",
@@ -282,24 +85,69 @@
         "default": false,
         "hint": "默认关闭。关闭时私聊完全交给 AstrBot 原生处理，不会经过本模块的防抖、冷却、屏蔽词、复读拦截和指令屏蔽；全局黑名单仍然生效。"
       },
-      "global_blacklist": {
+      "at_wake_enabled": {
+        "type": "bool",
+        "description": "允许 @ bot 唤醒",
+        "default": true
+      },
+      "disable_reply_wake": {
+        "type": "bool",
+        "description": "禁用纯引用唤醒",
+        "default": true,
+        "hint": "引用 bot 消息时不会唤醒 LLM，除非同一条消息里同时 @ bot 或命中唤醒词。"
+      },
+      "wake_words": {
         "type": "list",
-        "description": "全局黑名单会话/群号/用户号",
+        "description": "通用唤醒词",
+        "default": []
+      },
+      "admin_wake_words": {
+        "type": "list",
+        "description": "管理员专属唤醒词",
         "default": [],
-        "hint": "命中后会直接停止事件传播。"
+        "hint": "只有 AstrBot 管理员命中这里的词才会唤醒 LLM，普通成员命中不生效。默认为空，留空表示不启用管理员专属唤醒词。命中方式跟随“唤醒词触发方式”：默认的自由触发只要消息里包含该词就算命中，因此不建议填“宝贝”“在吗”这类日常高频词。"
+      },
+      "trigger_modes": {
+        "type": "list",
+        "description": "唤醒词触发方式",
+        "options": [
+          "自由触发",
+          "前缀触发",
+          "后缀触发"
+        ],
+        "default": [
+          "自由触发"
+        ],
+        "hint": "自由触发：消息包含唤醒词即可；前缀触发：消息以唤醒词开头；后缀触发：消息以唤醒词结尾。可多选。留空会回落到自由触发。"
+      },
+      "strip_prefix_suffix_wake_word": {
+        "type": "bool",
+        "description": "前缀/后缀触发后移除唤醒词",
+        "default": false,
+        "hint": "只对前缀触发和后缀触发生效；自由触发不会改写消息文本。"
+      },
+      "empty_wake_response_enabled": {
+        "type": "bool",
+        "description": "无文字唤醒也回复",
+        "default": true,
+        "hint": "开启后，只 @ bot、只发送一个已匹配的唤醒词，或只发送 AstrBot 全局唤醒词缀时，也会调用 LLM 回复。关闭后这类无附加内容的唤醒会被忽略。"
+      },
+      "empty_wake_prompt": {
+        "type": "string",
+        "description": "无文字唤醒提示词",
+        "default": "用户刚刚只通过提及或唤醒词呼唤了你，没有附带文字。请优先结合最近对话自然回应；若没有可延续的话题，则按当前人设简短回应。",
+        "hint": "只在“无文字唤醒也回复”开启时使用。单独发送本插件唤醒词时，会遵守自由触发、前缀触发、后缀触发的当前勾选；三种方式下，单独一个完整唤醒词都算无附加内容。AstrBot 全局唤醒词缀也兼容。留空会使用默认提示词。"
       },
       "block_enabled": {
         "type": "bool",
         "description": "启用阻塞判断",
         "default": true
       },
-      "wake_cd": {
-        "type": "float",
-        "description": "唤醒冷却秒数",
-        "default": 0.5,
-        "min": 0,
-        "max": 60,
-        "hint": "每个会话里的每个用户单独计时。设为 0 表示关闭冷却。"
+      "global_blacklist": {
+        "type": "list",
+        "description": "全局黑名单会话/群号/用户号",
+        "default": [],
+        "hint": "命中后会直接停止事件传播。"
       },
       "block_qqbot": {
         "type": "bool",
@@ -593,12 +441,6 @@
         ],
         "hint": "默认填入 wakepro 的屏蔽词列表。你可以在这里自由删除、修改或新增；实际拦截只按这份配置列表生效。清空列表就表示不使用屏蔽词。"
       },
-      "block_keywords_initialized": {
-        "type": "bool",
-        "description": "唤醒屏蔽词已初始化",
-        "default": false,
-        "invisible": true
-      },
       "command_block_enabled": {
         "type": "bool",
         "description": "启用指令屏蔽",
@@ -657,6 +499,14 @@
         "default": true,
         "hint": "开启后，已识别的 AstrBot 指令（包括别名）只由指令处理，不会在指令结束后再额外让 LLM 回复。"
       },
+      "wake_cd": {
+        "type": "float",
+        "description": "唤醒冷却秒数",
+        "default": 0.5,
+        "min": 0,
+        "max": 60,
+        "hint": "每个会话里的每个用户单独计时。设为 0 表示关闭冷却。"
+      },
       "debounce_enabled": {
         "type": "bool",
         "description": "启用消息防抖",
@@ -694,64 +544,137 @@
         ],
         "hint": "normal: 普通消息；at: @bot；reply: 引用 bot；command: 指令。留空会使用内置默认值 normal、at、reply。"
       },
-      "at_wake_enabled": {
+      "block_keywords_initialized": {
         "type": "bool",
-        "description": "允许 @ bot 唤醒",
+        "description": "唤醒屏蔽词已初始化",
+        "default": false,
+        "invisible": true
+      }
+    }
+  },
+  "perception": {
+    "type": "object",
+    "description": "会话与上下文 · 环境感知",
+    "hint": "向当前模型请求补充时间、平台、群聊和发送者资料。",
+    "ui_category": "会话与上下文",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用当前对话环境感知",
+        "default": false,
+        "hint": "开启后，每次 LLM 请求都会附带当前时间、节假日、农历、平台等可信元数据；这些信息只用于本轮，不会写入后续会话历史。"
+      },
+      "timezone": {
+        "type": "string",
+        "description": "感知使用的时区",
+        "default": "Asia/Shanghai",
+        "hint": "例如 Asia/Shanghai、Asia/Tokyo 或 UTC。填写无效时区时会自动使用 Asia/Shanghai。"
+      },
+      "include_time": {
+        "type": "bool",
+        "description": "附带准确时间和时段",
         "default": true
       },
-      "empty_wake_response_enabled": {
+      "include_holiday": {
         "type": "bool",
-        "description": "无文字唤醒也回复",
+        "description": "附带中国法定节假日和调休信息",
         "default": true,
-        "hint": "开启后，只 @ bot、只发送一个已匹配的唤醒词，或只发送 AstrBot 全局唤醒词缀时，也会调用 LLM 回复。关闭后这类无附加内容的唤醒会被忽略。"
+        "hint": "使用 chinese-calendar 的实际数据，不会用猜测日期冒充法定节假日。若该库尚未覆盖未来年份，会明确说明覆盖范围不足。"
       },
-      "empty_wake_prompt": {
-        "type": "string",
-        "description": "无文字唤醒提示词",
-        "default": "用户刚刚只通过提及或唤醒词呼唤了你，没有附带文字。请优先结合最近对话自然回应；若没有可延续的话题，则按当前人设简短回应。",
-        "hint": "只在“无文字唤醒也回复”开启时使用。单独发送本插件唤醒词时，会遵守自由触发、前缀触发、后缀触发的当前勾选；三种方式下，单独一个完整唤醒词都算无附加内容。AstrBot 全局唤醒词缀也兼容。留空会使用默认提示词。"
-      },
-      "disable_reply_wake": {
+      "include_lunar": {
         "type": "bool",
-        "description": "禁用纯引用唤醒",
-        "default": true,
-        "hint": "引用 bot 消息时不会唤醒 LLM，除非同一条消息里同时 @ bot 或命中唤醒词。"
+        "description": "附带农历日期",
+        "default": true
       },
-      "wake_words": {
-        "type": "list",
-        "description": "通用唤醒词",
-        "default": []
-      },
-      "admin_wake_words": {
-        "type": "list",
-        "description": "管理员专属唤醒词",
-        "default": [],
-        "hint": "只有 AstrBot 管理员命中这里的词才会唤醒 LLM，普通成员命中不生效。默认为空，留空表示不启用管理员专属唤醒词。命中方式跟随“唤醒词触发方式”：默认的自由触发只要消息里包含该词就算命中，因此不建议填“宝贝”“在吗”这类日常高频词。"
-      },
-      "trigger_modes": {
-        "type": "list",
-        "description": "唤醒词触发方式",
-        "options": [
-          "自由触发",
-          "前缀触发",
-          "后缀触发"
-        ],
-        "default": [
-          "自由触发"
-        ],
-        "hint": "自由触发：消息包含唤醒词即可；前缀触发：消息以唤醒词开头；后缀触发：消息以唤醒词结尾。可多选。留空会回落到自由触发。"
-      },
-      "strip_prefix_suffix_wake_word": {
+      "include_solar_term": {
         "type": "bool",
-        "description": "前缀/后缀触发后移除唤醒词",
+        "description": "附带二十四节气",
+        "default": true
+      },
+      "include_almanac": {
+        "type": "bool",
+        "description": "附带黄历宜忌（民俗参考）",
         "default": false,
-        "hint": "只对前缀触发和后缀触发生效；自由触发不会改写消息文本。"
+        "hint": "黄历仅供娱乐和传统文化语境参考，不是医疗、法律、投资或现实决策依据。"
+      },
+      "include_platform": {
+        "type": "bool",
+        "description": "附带平台和群聊/私聊场景",
+        "default": true
+      },
+      "include_group_name": {
+        "type": "bool",
+        "description": "群聊时附带群名",
+        "default": true,
+        "hint": "仅在开启平台感知且群名可读取时生效；会优先读取消息携带的群名，缺失时才尝试调用适配器接口。"
+      },
+      "include_media_types": {
+        "type": "bool",
+        "description": "附带当前消息的图片、语音和视频类型",
+        "default": true
+      },
+      "include_sender_qq": {
+        "type": "bool",
+        "description": "附带当前发言者的真实 QQ 号",
+        "default": false,
+        "hint": "仅 QQ/OneBot 平台且发送者 ID 为数字时提供。开启后模型会知道当前消息实际来自哪个 QQ 号，可防止有人只靠文字冒充身份。"
+      },
+      "include_sender_group_profile": {
+        "type": "bool",
+        "description": "附带当前发言者在本群的资料",
+        "default": false,
+        "hint": "仅 QQ 群聊且适配器支持 OneBot 群成员查询时生效。会附带当前发言者的 QQ 号、QQ昵称、群昵称、群身份、群等级、群专属头衔、头衔到期和禁言到期信息；QQ昵称是公开昵称，不是实名认证姓名。开启后已包含 QQ 号，无需再单独开启“附带当前发言者的真实 QQ 号”。"
+      },
+      "include_bot_group_identity": {
+        "type": "bool",
+        "description": "附带 Bot 自己在当前群的身份和头衔",
+        "default": true,
+        "hint": "仅 QQ 群聊且当前适配器支持 OneBot 群成员查询时生效。模型会知道自己是普通群员、管理员还是群主，以及自己的群昵称、群等级和专属头衔；这不是当前发言者的信息。"
+      },
+      "log_mode": {
+        "type": "string",
+        "description": "感知信息写入后台日志的方式",
+        "options": [
+          "关闭",
+          "仅记录已注入",
+          "记录完整内容"
+        ],
+        "default": "仅记录已注入",
+        "hint": "“仅记录已注入”只显示会话标识和感知文本长度，不显示具体内容；会话标识通常包含平台和群号。“记录完整内容”还会显示交给模型的完整感知文本，可能包含群名或发送者 QQ 号。"
+      },
+      "group_name_cache_seconds": {
+        "type": "int",
+        "description": "群名缓存时长（秒）",
+        "default": 300,
+        "min": 0,
+        "max": 86400,
+        "hint": "设为 0 表示不缓存。"
+      },
+      "sender_group_profile_cache_seconds": {
+        "type": "int",
+        "description": "当前发言者群内资料缓存时长（秒）",
+        "default": 60,
+        "min": 0,
+        "max": 86400,
+        "hint": "默认 60 秒，避免群里每条消息都查询一次成员资料。设为 0 表示不缓存；成员改名、群名片、等级或头衔刚变化时可临时设为 0 或等待缓存到期。"
+      },
+      "bot_group_identity_cache_seconds": {
+        "type": "int",
+        "description": "Bot 群身份缓存时长（秒）",
+        "default": 60,
+        "min": 0,
+        "max": 86400,
+        "hint": "默认 60 秒，避免每条消息都查询一次群成员资料。设为 0 表示不缓存；刚调整管理员身份或专属头衔时，可临时设为 0 或等待缓存到期。"
       }
     }
   },
   "reply_media_guard": {
     "type": "object",
-    "description": "【引用自身图片来源标记】",
+    "description": "会话与上下文 · 引用图片来源",
+    "hint": "识别被引用的图片来自当前 Bot、其他用户还是未知来源。",
+    "ui_category": "会话与上下文",
+    "collapsed": true,
     "items": {
       "enabled": {
         "type": "bool",
@@ -817,35 +740,12 @@
       }
     }
   },
-  "reply_card_reader": {
-    "type": "object",
-    "description": "【旧配置迁移保留（已拆分至独立插件）】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "让模型看懂被引用的卡片",
-        "default": true,
-        "hint": "用户引用 QQ 小程序、哔哩哔哩分享、网易云音乐、普通分享、位置或联系人卡片时，提取卡片的来源、标题、描述和链接并放进引用上下文。不会修改原卡片，也不会影响其它插件触发。"
-      },
-      "include_urls": {
-        "type": "bool",
-        "description": "把卡片链接也交给模型",
-        "default": true
-      },
-      "max_summary_chars": {
-        "type": "int",
-        "description": "每条引用的卡片说明最多字符数",
-        "default": 1200,
-        "min": 200,
-        "max": 5000,
-        "hint": "卡片内容过长时会自动截断，避免占用过多上下文。"
-      }
-    },
-    "invisible": true
-  },
   "chat_history": {
     "type": "object",
-    "description": "【群聊历史检索】",
+    "description": "会话与上下文 · 群聊历史与自动回顾",
+    "hint": "设置群范围、自动回顾、本地留存、OneBot 回填和历史卡片。",
+    "ui_category": "会话与上下文",
+    "collapsed": true,
     "items": {
       "enabled": {
         "type": "bool",
@@ -858,6 +758,23 @@
         "description": "注册 search_current_group_chat_history LLM 工具",
         "default": true,
         "hint": "模型可按关键词、时间、发送者和分页检索当前群记录。工具不能跨群查询，也不能查询私聊。"
+      },
+      "allowed_group_ids": {
+        "type": "list",
+        "description": "允许使用历史检索的群号",
+        "default": [],
+        "hint": "留空表示开启模块后所有 QQ 群可用；填写群号后只允许这些群。"
+      },
+      "blocked_group_ids": {
+        "type": "list",
+        "description": "禁止使用历史检索的群号",
+        "default": [],
+        "hint": "黑名单优先于允许列表。"
+      },
+      "timezone": {
+        "type": "string",
+        "description": "时间参数和卡片使用的时区",
+        "default": "Asia/Shanghai"
       },
       "auto_recall_enabled": {
         "type": "bool",
@@ -880,35 +797,6 @@
         "min": 1000,
         "max": 60000,
         "hint": "限制本轮历史资料量。未展示的消息明确标记，不能被当成完整群聊。历史资料只参与当前回复。"
-      },
-      "capture_incoming_messages": {
-        "type": "bool",
-        "description": "记录插件收到的当前群消息",
-        "default": true,
-        "hint": "只保存规范化文字和媒体占位符，不保存图片字节、语音文件或完整 OneBot 原始报文。"
-      },
-      "onebot_backfill_enabled": {
-        "type": "bool",
-        "description": "检索时用 OneBot 补充较早记录",
-        "default": true,
-        "hint": "需要适配器支持 get_group_msg_history。回填只针对当前群，并受页数、超时和延迟限制。"
-      },
-      "allowed_group_ids": {
-        "type": "list",
-        "description": "允许使用历史检索的群号",
-        "default": [],
-        "hint": "留空表示开启模块后所有 QQ 群可用；填写群号后只允许这些群。"
-      },
-      "blocked_group_ids": {
-        "type": "list",
-        "description": "禁止使用历史检索的群号",
-        "default": [],
-        "hint": "黑名单优先于允许列表。"
-      },
-      "timezone": {
-        "type": "string",
-        "description": "时间参数和卡片使用的时区",
-        "default": "Asia/Shanghai"
       },
       "default_hours": {
         "type": "int",
@@ -946,6 +834,38 @@
         "min": 100,
         "max": 8000
       },
+      "include_sender_qq": {
+        "type": "bool",
+        "description": "在检索结果和卡片中显示发送者 QQ 号",
+        "default": false,
+        "hint": "关闭后仍可按 QQ 号筛选，但返回给模型的记录只显示昵称。"
+      },
+      "capture_incoming_messages": {
+        "type": "bool",
+        "description": "记录插件收到的当前群消息",
+        "default": true,
+        "hint": "只保存规范化文字和媒体占位符，不保存图片字节、语音文件或完整 OneBot 原始报文。"
+      },
+      "retention_days": {
+        "type": "int",
+        "description": "本地历史保留天数",
+        "default": 30,
+        "min": 1,
+        "max": 365
+      },
+      "max_messages_per_group": {
+        "type": "int",
+        "description": "每个群本地最多保留消息数",
+        "default": 20000,
+        "min": 100,
+        "max": 200000
+      },
+      "onebot_backfill_enabled": {
+        "type": "bool",
+        "description": "检索时用 OneBot 补充较早记录",
+        "default": true,
+        "hint": "需要适配器支持 get_group_msg_history。回填只针对当前群，并受页数、超时和延迟限制。"
+      },
       "max_backfill_pages": {
         "type": "int",
         "description": "一次检索最多回填多少页 OneBot 历史",
@@ -967,26 +887,6 @@
         "default": 150,
         "min": 0,
         "max": 3000
-      },
-      "retention_days": {
-        "type": "int",
-        "description": "本地历史保留天数",
-        "default": 30,
-        "min": 1,
-        "max": 365
-      },
-      "max_messages_per_group": {
-        "type": "int",
-        "description": "每个群本地最多保留消息数",
-        "default": 20000,
-        "min": 100,
-        "max": 200000
-      },
-      "include_sender_qq": {
-        "type": "bool",
-        "description": "在检索结果和卡片中显示发送者 QQ 号",
-        "default": false,
-        "hint": "关闭后仍可按 QQ 号筛选，但返回给模型的记录只显示昵称。"
       },
       "card_enabled": {
         "type": "bool",
@@ -1026,6 +926,1930 @@
         "max": 30000
       }
     }
+  },
+  "qq_avatar": {
+    "type": "object",
+    "description": "QQ 资料与互动 · 头像查询与自动更换",
+    "hint": "管理头像查询、下载限制和 Bot 定时更换头像。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 QQ 头像模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 get_qq_avatar LLM 工具",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用 qq_avatar 命令",
+        "default": true,
+        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定，例如 /qq_avatar 或 !qq_avatar。"
+      },
+      "download_image_for_llm": {
+        "type": "bool",
+        "description": "工具调用时下载头像并把图片内容返回给模型",
+        "default": true,
+        "hint": "关闭后只返回头像 URL。下载失败时会自动降级为 URL。"
+      },
+      "default_size": {
+        "type": "string",
+        "description": "默认头像尺寸",
+        "default": "640",
+        "options": [
+          "40",
+          "100",
+          "140",
+          "640"
+        ]
+      },
+      "download_timeout_seconds": {
+        "type": "int",
+        "description": "头像下载超时秒数",
+        "default": 8,
+        "min": 1,
+        "max": 60
+      },
+      "max_download_bytes": {
+        "type": "int",
+        "description": "头像最大下载字节数",
+        "default": 2097152,
+        "min": 65536,
+        "max": 10485760
+      },
+      "auto_change": {
+        "type": "object",
+        "description": "自动更换 bot QQ 头像",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用自动随机更换 bot QQ 头像",
+            "default": false,
+            "hint": "开启后会按下面的 cron 时间表，从头像池目录随机选择一张图片并调用 OneBot 的 set_qq_avatar。"
+          },
+          "image_dir": {
+            "type": "string",
+            "description": "头像池目录",
+            "default": "",
+            "hint": "留空时使用插件数据目录下的 avatar_pool。也可以填绝对路径，或相对插件数据目录的路径。"
+          },
+          "recursive": {
+            "type": "bool",
+            "description": "递归扫描子目录",
+            "default": false,
+            "hint": "开启后头像池目录下面的子文件夹也会一起参与随机抽取。"
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "更换时间表",
+            "default": "0 8 * * *",
+            "hint": "必须是 5 段 cron：分 时 日 月 周。例如每天 8 点是 0 8 * * *，每 6 小时是 0 */6 * * *。如果只填 4 段，插件会自动在最后补 *。"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "时间表时区",
+            "default": "Asia/Shanghai",
+            "hint": "国内通常保持 Asia/Shanghai 即可。"
+          },
+          "run_on_start": {
+            "type": "bool",
+            "description": "插件启动时立刻换一次",
+            "default": false,
+            "hint": "适合测试，日常使用建议关闭，避免每次重载插件都换头像。"
+          },
+          "avoid_repeat": {
+            "type": "bool",
+            "description": "尽量避免连续两次抽到同一张",
+            "default": true
+          },
+          "allowed_extensions": {
+            "type": "list",
+            "description": "允许参与随机的图片后缀",
+            "default": [
+              ".jpg",
+              ".jpeg",
+              ".png",
+              ".webp"
+            ],
+            "hint": "留空会使用内置默认后缀。"
+          },
+          "platform_id": {
+            "type": "string",
+            "description": "指定 QQ 平台 ID",
+            "default": "",
+            "hint": "留空时使用第一个 aiocqhttp/OneBot 平台。如果你接了多个 QQ 号，可以填 AstrBot 平台 ID 精确指定。"
+          },
+          "manual_command_enabled": {
+            "type": "bool",
+            "description": "启用管理员手动随机换头像命令",
+            "default": true,
+            "hint": "命令名：random_avatar、随机头像、换随机头像、换头像；实际触发仍由 AstrBot 全局唤醒词缀决定。"
+          }
+        },
+        "collapsed": true
+      }
+    }
+  },
+  "qq_member": {
+    "type": "object",
+    "description": "QQ 资料与互动 · 群成员与群详情",
+    "hint": "管理群成员资料、成员列表、群统计、荣誉和群头像。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用群成员信息模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 QQ 群成员与群详情 LLM 工具",
+        "hint": "开启后会注册 get_qq_group_member_info、get_qq_group_member_list 和 get_qq_group_info。",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用 qq_member 命令",
+        "default": true,
+        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
+      },
+      "include_raw_extra_fields": {
+        "type": "bool",
+        "description": "附带 OneBot 返回的其它原始字段",
+        "default": true,
+        "hint": "仍会过滤无法证明是当前状态的在线/扩展/自定义状态字段。单人成员查询尝试专用状态接口；成员列表和群统计不推断在线状态。"
+      },
+      "member_list_default_limit": {
+        "type": "int",
+        "description": "成员列表默认返回人数",
+        "default": 80,
+        "min": 1,
+        "max": 300,
+        "hint": "大群成员资料很长。工具会分页返回；需要继续读取时，模型会使用结果提示中的 offset。"
+      },
+      "member_list_max_limit": {
+        "type": "int",
+        "description": "成员列表单次最大返回人数",
+        "default": 200,
+        "min": 1,
+        "max": 500,
+        "hint": "这是 LLM 工具单次调用的硬上限，防止大群成员资料占满上下文。"
+      },
+      "member_list_max_text_chars": {
+        "type": "int",
+        "description": "成员列表结果最大字符数",
+        "default": 16000,
+        "min": 2000,
+        "max": 60000
+      },
+      "group_info_include_member_statistics": {
+        "type": "bool",
+        "description": "群详情默认附带成员统计",
+        "default": true,
+        "hint": "会读取一次成员列表，汇总群主、管理员、成员数、群昵称、头衔和风险标记。"
+      },
+      "group_info_include_honors": {
+        "type": "bool",
+        "description": "群详情默认附带群荣誉",
+        "default": true,
+        "hint": "会尝试读取龙王、群聊之火、群聊炽焰等；适配器不支持时会自动跳过并说明。"
+      },
+      "group_info_honor_member_limit": {
+        "type": "int",
+        "description": "每类群荣誉最多列出人数",
+        "default": 5,
+        "min": 1,
+        "max": 20
+      },
+      "group_info_include_at_all_remain": {
+        "type": "bool",
+        "description": "群详情默认附带 @全体成员配额",
+        "default": true,
+        "hint": "显示的是当前 Bot 账号在该群的 OneBot 可用配额，不代表普通群成员的权限。"
+      },
+      "group_info_include_avatar": {
+        "type": "bool",
+        "description": "群详情默认附带群头像",
+        "default": true,
+        "hint": "开启后，get_qq_group_info 会按群号构造 QQ 公开群头像地址，并在模型请求时下载图片供视觉模型查看。下载超时和大小上限沿用【QQ 头像工具】中的设置；关闭后仍可查询其它群资料。"
+      },
+      "group_info_max_text_chars": {
+        "type": "int",
+        "description": "群详情结果最大字符数",
+        "default": 12000,
+        "min": 2000,
+        "max": 40000
+      }
+    }
+  },
+  "qq_profile": {
+    "type": "object",
+    "description": "QQ 资料与互动 · 用户资料查询（box）",
+    "hint": "管理 QQ 资料查询、管理员限制和受保护的 QQ 号。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 QQ 资料模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 get_qq_profile LLM 工具",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用 qq_profile、box、盒、开盒 命令",
+        "default": true,
+        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
+      },
+      "admin_only_other_users": {
+        "type": "bool",
+        "description": "仅管理员可查询他人资料",
+        "default": false
+      },
+      "protected_ids": {
+        "type": "list",
+        "description": "保护名单 QQ 号",
+        "default": [],
+        "hint": "列表里的 QQ 号只允许本人查询。"
+      },
+      "send_avatar_in_command": {
+        "type": "bool",
+        "description": "命令查询时附带头像图片",
+        "default": true
+      },
+      "include_raw_extra_fields": {
+        "type": "bool",
+        "description": "资料查询结果附带原始字段",
+        "default": false,
+        "hint": "保留普通扩展资料，但过滤资料卡中可能残留的在线/自定义状态；当前状态单独通过用户状态接口查询，不支持时明确为未知。"
+      },
+      "max_text_chars": {
+        "type": "int",
+        "description": "资料文本最大长度",
+        "default": 4000,
+        "min": 500,
+        "max": 20000
+      }
+    }
+  },
+  "bot_profile": {
+    "type": "object",
+    "description": "QQ 资料与互动 · Bot 资料管理",
+    "hint": "管理 Bot 昵称、签名、在线状态与人格名称同步。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 Bot QQ 资料管理模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 set_bot_qq_profile LLM 工具",
+        "default": false,
+        "hint": "该工具会修改 bot 的 QQ 资料，默认关闭；开启后也仅允许管理员会话调用。"
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用设置头像/昵称/签名/状态、切换人格等管理员命令",
+        "default": true
+      },
+      "sync_name_with_persona": {
+        "type": "bool",
+        "description": "切换人格时同步 bot 昵称与已缓存的人格头像",
+        "default": false
+      }
+    }
+  },
+  "qq_like": {
+    "type": "object",
+    "description": "QQ 资料与互动 · 名片点赞",
+    "hint": "设置自动点赞触发词、好友与陌生人次数、人设回复和冷却。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用自动 QQ 名片点赞",
+        "default": false,
+        "hint": "默认关闭。开启并配置下方触发词后，给自己点赞的裸词可自动触发，回复由人设开关决定；带当前会话实际 AstrBot 触发前缀时直接点赞并固定回复，不调用 LLM。给指定 @ 用户点赞仍需遵循指令寻址规则。两种模式均受群聊/私聊开关、白名单和冷却等限制；可选的 send_qq_profile_like LLM 工具见下方开关。"
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 send_qq_profile_like LLM 工具",
+        "default": false,
+        "hint": "默认关闭。开启后 LLM 可主动调用该工具给指定 QQ 名片点赞（例如命令触发失败时自行补点），需同时开启上方「启用自动 QQ 名片点赞」。"
+      },
+      "trigger_phrases": {
+        "type": "list",
+        "description": "给自己点赞的触发词",
+        "default": [],
+        "hint": "填写不带 AstrBot 前缀的「赞我」「给我点赞」等正文，完全匹配时给发言者点赞。群聊裸词无需前缀；私聊、@ 或引用当前 Bot 后也可直接发送。无前缀时，人设回复开关开启则由当前人设回复，关闭则固定回复；带当前会话实际触发前缀（如 /赞我 或 !赞我）始终固定回复，不调用 LLM。默认 []，留空关闭此触发方式，不启用内置短语。"
+      },
+      "mention_trigger_prefixes": {
+        "type": "list",
+        "description": "点赞 @ 用户的开头",
+        "default": [],
+        "hint": "填写「赞」等开头，普通群消息仍须加当前会话的 AstrBot 触发前缀，例如 /赞 @某人；私聊、@ 或引用当前 Bot 后可省略前缀。给自己点赞的裸词例外不适用于此项。只处理真正的 @，不会把普通 QQ 号文字当作目标；留空表示关闭该触发方式。"
+      },
+      "allow_group_messages": {
+        "type": "bool",
+        "description": "允许群聊触发",
+        "default": true
+      },
+      "allow_private_messages": {
+        "type": "bool",
+        "description": "允许私聊触发",
+        "default": true
+      },
+      "group_whitelist": {
+        "type": "list",
+        "description": "允许触发的群号白名单",
+        "default": [],
+        "hint": "留空表示所有群都可用；填写后仅列表内的群可触发，私聊不受影响。"
+      },
+      "likes_per_target": {
+        "type": "int",
+        "description": "好友自动点赞次数",
+        "default": 10,
+        "min": 1,
+        "max": 50,
+        "hint": "赞我及点赞 @ 用户时，已确认好友默认尝试 10 下；关系查询失败或关闭时也使用此次数。保留原 likes_per_target 配置。每批最多 10 下，遇到拒绝即停止。LLM 工具明确指定次数时使用其参数，不受本项限制。"
+      },
+      "stranger_likes_per_target": {
+        "type": "int",
+        "description": "陌生人自动点赞次数",
+        "default": 50,
+        "min": 1,
+        "max": 50,
+        "hint": "已查询好友列表且目标不在列表中时默认尝试 50 下，分成最多 5 批，每批最多 10 下；遇到额度、权限或接口错误就停止。请求被接受也不代表实际到账。LLM 工具明确指定次数时使用其参数。"
+      },
+      "max_targets_per_message": {
+        "type": "int",
+        "description": "一条消息最多处理几个 @ 目标",
+        "default": 3,
+        "min": 1,
+        "max": 10
+      },
+      "cooldown_seconds": {
+        "type": "int",
+        "description": "同一用户的点赞冷却秒数",
+        "default": 30,
+        "min": 0,
+        "max": 3600,
+        "hint": "设为 0 可关闭冷却。冷却只防止重复触发，不能绕过 QQ 自己的每日额度。"
+      },
+      "detect_friend_status": {
+        "type": "bool",
+        "description": "查询好友关系以选择次数和说明结果",
+        "default": true,
+        "hint": "会调用 OneBot get_friend_list 并短暂缓存。开启后按好友/陌生人设置选择自动次数；关闭或查询失败时关系未知，使用好友自动次数，不会把请求提交说成实际到账。"
+      },
+      "friend_status_cache_seconds": {
+        "type": "int",
+        "description": "好友关系缓存秒数",
+        "default": 300,
+        "min": 10,
+        "max": 3600
+      },
+      "stop_after_response": {
+        "type": "bool",
+        "description": "固定回复后停止本条消息后续处理",
+        "default": true,
+        "hint": "固定回复时控制是否停止本条事件，建议保持开启。带当前会话实际 AstrBot 触发前缀的点赞始终固定回复并关闭 LLM，不会因关闭此项或开启人设回复而调用 LLM。无前缀且人设回复开启时需继续 AstrBot 默认模型链路，不停止事件。"
+      },
+      "persona_reply": {
+        "type": "object",
+        "description": "使用当前 AstrBot 人设回复",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "点赞后让当前人设生成回复",
+            "default": false,
+            "hint": "默认关闭，仅控制无 AstrBot 触发前缀的点赞回复：开启后把本次成功或失败结果作为临时事实交给当前会话的默认模型和人设，结果不会写入后续上下文；关闭则固定回复。带当前会话实际触发前缀的点赞始终固定回复，不调用 LLM，不受此开关影响。"
+          }
+        },
+        "collapsed": true
+      }
+    }
+  },
+  "poke": {
+    "type": "object",
+    "description": "QQ 资料与互动 · 戳一戳",
+    "hint": "设置随机回复动作、主动戳和定时戳。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用戳一戳互动模块",
+        "default": false,
+        "hint": "默认关闭。开启后才会启用本模块的监听、命令、LLM 工具和可选定时任务。"
+      },
+      "listen_enabled": {
+        "type": "bool",
+        "description": "监听用户戳一戳",
+        "default": true,
+        "hint": "Bot 被戳时按下方权重随机选择一种回复；关闭后仍可单独使用主动戳命令、LLM 工具和定时任务。"
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用戳一戳命令",
+        "default": true,
+        "hint": "支持“/戳 @某人 2”“/戳我”和管理员专用的“/戳全体成员”。实际前缀由 AstrBot 全局唤醒词缀决定。"
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 poke_qq_user LLM 工具",
+        "default": true,
+        "hint": "允许当前模型在合适的互动场景中主动戳指定 QQ 用户；次数仍受主动戳上限约束。"
+      },
+      "user_cooldown_seconds": {
+        "type": "float",
+        "description": "同一用户触发冷却秒数",
+        "default": 10,
+        "slider": {
+          "min": 0,
+          "max": 300,
+          "step": 1
+        },
+        "hint": "冷却期间该用户继续戳 Bot 不会再次回复。设为 0 可关闭用户冷却。"
+      },
+      "group_cooldown_seconds": {
+        "type": "float",
+        "description": "同一群触发冷却秒数",
+        "default": 2,
+        "slider": {
+          "min": 0,
+          "max": 300,
+          "step": 1
+        },
+        "hint": "一个群刚触发回复后，短时间内该群其他人的戳一戳也不会触发。设为 0 可关闭。"
+      },
+      "follow_probability": {
+        "type": "float",
+        "description": "跟戳其他人的概率",
+        "default": 0,
+        "slider": {
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        "hint": "检测到群里有人戳了别人时，Bot 跟着戳被戳者一次的概率。0 表示关闭，1 表示每次都跟戳。"
+      },
+      "antipoke": {
+        "type": "object",
+        "description": "【回复动作：反戳】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "反戳权重",
+            "default": 10,
+            "min": 0,
+            "max": 100,
+            "hint": "概率等于本项权重除以所有当前可用动作的权重总和；0 表示禁用。"
+          },
+          "max_times": {
+            "type": "int",
+            "description": "单次最多反戳几下",
+            "default": 3,
+            "min": 1,
+            "max": 10
+          }
+        },
+        "collapsed": true
+      },
+      "llm_reply": {
+        "type": "object",
+        "description": "【回复动作：当前人设回复】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "人设回复权重",
+            "default": 10,
+            "min": 0,
+            "max": 100,
+            "hint": "使用当前会话的默认模型、上下文和 AstrBot 人格自然回复；0 表示禁用。"
+          },
+          "prompt_template": {
+            "type": "text",
+            "description": "人设回复提示模板",
+            "default": "{username}（QQ {user_id}）戳了你一下。\n【重要】请按优先级判断并回应：\n1. 首先检查上下文中用户最近的消息：\n   - 如果用户刚发了消息但没@你，直接回应那条消息。\n   - 如果有未回答的问题，回答它。\n   - 如果有正在讨论的话题，继续该话题。\n2. 如果你之前说了什么，用户可能在回应，顺着对话继续。\n3. 只有当上下文完全为空时，才可以俏皮回应戳一戳本身。\n不要主动开新话题，不要撒娇卖萌，优先延续现有对话。",
+            "hint": "可用变量：{username}、{user_id}、{group_id}。"
+          }
+        },
+        "collapsed": true
+      },
+      "qq_face": {
+        "type": "object",
+        "description": "【回复动作：QQ 表情】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "QQ 表情权重",
+            "default": 10,
+            "min": 0,
+            "max": 100
+          },
+          "face_ids": {
+            "type": "list",
+            "description": "可随机使用的 QQ 表情 ID",
+            "default": [
+              1,
+              14,
+              23,
+              46,
+              97,
+              98,
+              265,
+              266,
+              267,
+              312
+            ]
+          },
+          "max_count": {
+            "type": "int",
+            "description": "一条消息最多重复几个表情",
+            "default": 3,
+            "min": 1,
+            "max": 8
+          }
+        },
+        "collapsed": true
+      },
+      "image_reply": {
+        "type": "object",
+        "description": "【回复动作：本地图片】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "本地图片权重",
+            "default": 0,
+            "min": 0,
+            "max": 100,
+            "hint": "先配置图片或目录，再把权重调到大于 0；没有可用图片时本动作会自动跳过。"
+          },
+          "files": {
+            "type": "file",
+            "description": "上传或选择图片",
+            "default": [],
+            "file_types": [
+              ".png",
+              ".jpg",
+              ".jpeg",
+              ".webp",
+              ".gif"
+            ]
+          },
+          "directories": {
+            "type": "list",
+            "description": "额外图片目录",
+            "default": [],
+            "hint": "支持绝对路径；相对路径也会从插件数据目录查找。"
+          },
+          "recursive": {
+            "type": "bool",
+            "description": "同时扫描图片目录的子目录",
+            "default": true
+          }
+        },
+        "collapsed": true
+      },
+      "voice_reply": {
+        "type": "object",
+        "description": "【回复动作：本地语音】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "本地语音权重",
+            "default": 0,
+            "min": 0,
+            "max": 100,
+            "hint": "没有可用音频时本动作会自动跳过。"
+          },
+          "files": {
+            "type": "file",
+            "description": "上传或选择音频",
+            "default": [],
+            "file_types": [
+              ".mp3",
+              ".wav",
+              ".ogg",
+              ".flac",
+              ".m4a",
+              ".aac",
+              ".amr",
+              ".silk"
+            ]
+          },
+          "directories": {
+            "type": "list",
+            "description": "额外音频目录",
+            "default": []
+          },
+          "recursive": {
+            "type": "bool",
+            "description": "同时扫描音频目录的子目录",
+            "default": true
+          }
+        },
+        "collapsed": true
+      },
+      "mute_reply": {
+        "type": "object",
+        "description": "【回复动作：禁言后按人设回复】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "禁言权重",
+            "default": 0,
+            "min": 0,
+            "max": 100,
+            "hint": "默认关闭。只有群聊、Bot 权限足够且目标身份允许时才会禁言；失败时不会伪装成成功。"
+          },
+          "duration_seconds": {
+            "type": "int",
+            "description": "基础禁言秒数",
+            "default": 60,
+            "min": 1,
+            "max": 86400
+          },
+          "random_delta_seconds": {
+            "type": "int",
+            "description": "禁言时长随机浮动秒数",
+            "default": 30,
+            "min": 0,
+            "max": 3600,
+            "hint": "实际时长会在“基础时长 ± 浮动值”之间随机，并限制在 1 秒至 1 天。"
+          },
+          "success_prompt_template": {
+            "type": "text",
+            "description": "禁言成功的人设提示",
+            "default": "{username} 戳了你一下，随后被禁言 {duration} 秒。请按当前人格用一句话自然回应。",
+            "hint": "可用变量：{username}、{user_id}、{group_id}、{duration}、{bot_role}、{target_role}。群身份来自本次 OneBot 群成员查询，回复还会附带实际执行结果。"
+          },
+          "failure_prompt_template": {
+            "type": "text",
+            "description": "禁言失败的人设提示",
+            "default": "{username} 戳了你一下，此次未确认禁言成功，原因：{reason}。请你用一句话吐槽一下, 考虑上下文",
+            "hint": "可用变量：{username}、{user_id}、{group_id}、{reason}、{bot_role}、{target_role}。{reason} 会填充本次实际原因；回复同时附带双方群身份和执行结果，可按人设调整语气。"
+          }
+        },
+        "collapsed": true
+      },
+      "command_reply": {
+        "type": "object",
+        "description": "【回复动作：调用其它插件命令】",
+        "items": {
+          "weight": {
+            "type": "int",
+            "description": "随机命令权重",
+            "default": 10,
+            "min": 0,
+            "max": 100,
+            "hint": "随机选择下方一条命令作为 Bot 自己发起的内部事件，并把原戳一戳用户作为 @ 目标交给其它插件。"
+          },
+          "commands": {
+            "type": "list",
+            "description": "可随机调用的命令列表",
+            "default": [
+              "盒",
+              "怒撕",
+              "咖波撕",
+              "拍",
+              "摸",
+              "捏",
+              "啃",
+              "踩",
+              "锤",
+              "上香",
+              "小丑"
+            ],
+            "hint": "可直接填写命令名，也可带当前 AstrBot 唤醒词缀；插件会统一去掉词缀后再交给命令系统。目标插件不存在或命令无效时不会改为让 LLM 对话。"
+          }
+        },
+        "collapsed": true
+      },
+      "command_reply_actions": {
+        "type": "template_list",
+        "description": "【回复动作：按条目加权调用其它插件命令】",
+        "default": [],
+        "hint": "可添加或删除多个命令动作，每条独立设置权重和随机命令池；仅在群聊中与原 command_reply、反戳、人设等所有当前可用动作一起按权重抽选。默认空列表，不改变原配置的抽选概率。",
+        "templates": {
+          "command_reply": {
+            "name": "调用其它插件命令",
+            "items": {
+              "name": {
+                "type": "string",
+                "description": "条目名称",
+                "default": "",
+                "hint": "仅用于识别条目，不影响命令内容或抽选概率。"
+              },
+              "enabled": {
+                "type": "bool",
+                "description": "启用该条目",
+                "default": true,
+                "hint": "关闭后，该条目不参与随机抽选，也不包含在导出的戳命令列表中。"
+              },
+              "weight": {
+                "type": "int",
+                "description": "条目权重",
+                "default": 10,
+                "min": 0,
+                "max": 100,
+                "hint": "该条目的选中概率等于其权重除以所有当前可用动作的权重总和；0 表示禁用。命令池内的命令等概率抽选，只填一条命令即可单独控制该命令的权重。"
+              },
+              "commands": {
+                "type": "list",
+                "description": "该条目的随机命令池",
+                "default": [],
+                "hint": "选中该条目后，等概率调用池内一条命令。留空会完全禁用该条目，不会回落到原 command_reply.commands 或默认命令池。可填写命令名或带当前 AstrBot 唤醒词缀的命令。"
+              }
+            }
+          }
+        }
+      },
+      "outgoing": {
+        "type": "object",
+        "description": "【主动戳设置】",
+        "items": {
+          "max_times": {
+            "type": "int",
+            "description": "单个目标每次最多戳几下",
+            "default": 5,
+            "min": 1,
+            "max": 20,
+            "hint": "命令和 LLM 工具都会受到此上限约束。"
+          },
+          "interval_seconds": {
+            "type": "float",
+            "description": "连续发送间隔秒数",
+            "default": 0.5,
+            "slider": {
+              "min": 0,
+              "max": 10,
+              "step": 0.1
+            },
+            "hint": "适当间隔可降低连续调用造成的风控风险。"
+          },
+          "max_group_targets": {
+            "type": "int",
+            "description": "戳全体成员最多处理人数",
+            "default": 200,
+            "min": 1,
+            "max": 500,
+            "hint": "群人数超过上限时随机抽取；戳全体成员仅管理员可用。"
+          },
+          "max_direct_targets": {
+            "type": "int",
+            "description": "普通戳命令最多指定人数",
+            "default": 5,
+            "min": 1,
+            "max": 50,
+            "hint": "限制一条“/戳”消息中通过 @ 或 QQ 号指定的目标数，避免一次调用过多用户。"
+          },
+          "keyword_enabled": {
+            "type": "bool",
+            "description": "启用关键词主动戳",
+            "default": false,
+            "hint": "用户消息包含下方关键词时戳该用户一次。默认关闭。"
+          },
+          "keyword_requires_wake": {
+            "type": "bool",
+            "description": "关键词必须先正常唤醒 Bot",
+            "default": true,
+            "hint": "建议保持开启，避免普通群聊中的关键词让 Bot 自行戳人。"
+          },
+          "keywords": {
+            "type": "list",
+            "description": "主动戳关键词",
+            "default": [
+              "笨蛋",
+              "人机",
+              "机器人",
+              "bot"
+            ]
+          }
+        },
+        "collapsed": true
+      },
+      "scheduler": {
+        "type": "object",
+        "description": "【定时戳设置】",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用定时戳",
+            "default": false,
+            "hint": "默认关闭；目标列表为空时即使开启也不会发送。"
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "五段 Cron 表达式",
+            "default": "30 22 * * *",
+            "hint": "格式为“分 时 日 月 周”。例如 30 22 * * * 表示每天 22:30。"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "定时任务时区",
+            "default": "Asia/Shanghai"
+          },
+          "targets": {
+            "type": "list",
+            "description": "定时戳目标",
+            "default": [],
+            "hint": "每行格式为 群号:QQ号，例如 123456789:987654321。插件不会预置任何真实群号或 QQ 号。"
+          },
+          "times": {
+            "type": "int",
+            "description": "每个目标每次戳几下",
+            "default": 1,
+            "min": 1,
+            "max": 20
+          },
+          "platform_id": {
+            "type": "string",
+            "description": "指定 OneBot 平台实例 ID",
+            "default": "",
+            "hint": "只有一个 AIOCQHTTP/NapCat 实例时留空；多实例时填写 AstrBot 平台配置 ID。"
+          }
+        },
+        "collapsed": true
+      }
+    }
+  },
+  "anti_revoke": {
+    "type": "object",
+    "description": "QQ 资料与互动 · 防撤回",
+    "hint": "仅支持 aiocqhttp/OneBot 群聊。开启后先缓存群消息，发生撤回时把原消息转发到配置的目标会话；默认关闭。",
+    "ui_category": "QQ 资料与互动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 QQ 防撤回模块",
+        "default": false
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用撤回转发管理命令",
+        "default": true,
+        "hint": "管理员可使用“撤回转发”“取消撤回转发”“查看撤回转发”维护按群单独的通知目标。"
+      },
+      "monitor_groups": {
+        "type": "list",
+        "description": "监控群聊列表",
+        "default": [],
+        "hint": "留空表示监控所有 QQ 群；填写群号后只处理这些群。"
+      },
+      "target_receivers": {
+        "type": "list",
+        "description": "默认私聊通知 QQ 号",
+        "default": [],
+        "hint": "撤回恢复消息发送到这些私聊；留空表示不发送到私聊。按群单独配置后会优先使用按群目标。"
+      },
+      "target_groups": {
+        "type": "list",
+        "description": "默认群聊通知群号",
+        "default": [],
+        "hint": "撤回恢复消息发送到这些群；留空表示不发送到群聊。按群单独配置后会优先使用按群目标。"
+      },
+      "ignore_senders": {
+        "type": "list",
+        "description": "忽略发送者 QQ 号",
+        "default": [],
+        "hint": "列表中的用户发送的消息不会缓存，也不会在撤回时恢复。"
+      },
+      "ignore_operators": {
+        "type": "list",
+        "description": "忽略撤回操作者 QQ 号",
+        "default": [],
+        "hint": "列表中的用户执行撤回时不发送通知。"
+      },
+      "send_original_message": {
+        "type": "bool",
+        "description": "尝试重发撤回的原消息",
+        "default": true,
+        "hint": "撤回说明和原消息会尽量在同一条 QQ 消息中发送；图片会在原消息到达时保存短期快照。完整混合消息被适配器拒绝时会优先保留文字说明和已缓存图片，最后才降级为纯文字。"
+      },
+      "include_recall_header": {
+        "type": "bool",
+        "description": "发送撤回消息说明头",
+        "default": true,
+        "hint": "说明中包含群名、群号、发送者、撤回操作者和时间。"
+      },
+      "cache_expiration_seconds": {
+        "type": "int",
+        "description": "消息缓存保留时长（秒）",
+        "default": 300,
+        "min": 30,
+        "max": 86400,
+        "hint": "默认 300 秒（5 分钟）。需要保护较久前的消息可设为 3600（1 小时）或 86400（24 小时）；只对尚未过期的缓存生效，已清理的图片无法补回。磁盘用量随监控群消息量和保留时长增长，建议只监控需要的群。"
+      },
+      "max_cached_messages": {
+        "type": "int",
+        "description": "内存最多缓存消息数",
+        "default": 2000,
+        "min": 100,
+        "max": 20000,
+        "hint": "只限制内存中的消息数量。超出后仍保留磁盘消息和图片至缓存时限，撤回时自动从磁盘读取，不再提前删除图片。"
+      },
+      "max_message_bytes": {
+        "type": "int",
+        "description": "单条原始消息缓存上限（字节）",
+        "default": 2097152,
+        "min": 65536,
+        "max": 16777216,
+        "hint": "主要限制异常大的合并转发或媒体元数据；超过上限的消息不会缓存。"
+      },
+      "lookup_timeout_seconds": {
+        "type": "int",
+        "description": "缓存未命中时 get_msg 查询超时（秒）",
+        "default": 3,
+        "min": 1,
+        "max": 15,
+        "hint": "部分 OneBot 实现可在撤回后短时间内返回原消息，查询失败不会阻塞后续消息处理。"
+      }
+    }
+  },
+  "web_browser": {
+    "type": "object",
+    "description": "网络查询 · 网页浏览（Playwright）",
+    "hint": "控制网页读取、截图、域名范围和 Chromium 运行选项。",
+    "ui_category": "网络查询",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用网页浏览模块",
+        "default": false,
+        "hint": "默认关闭。开启后模型才能读取公开网页；还需要在 AstrBot 使用的 Python 环境执行 python -m playwright install chromium。"
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 browse_webpage LLM 工具",
+        "default": true,
+        "hint": "关闭后即使模块已启用，模型也不能调用网页浏览。"
+      },
+      "allowed_domains": {
+        "type": "list",
+        "description": "允许访问的域名白名单",
+        "default": [],
+        "hint": "留空表示允许所有公网域名。填写 example.com 会同时匹配其子域名；填写 *.example.com 只匹配子域名。白名单会同时限制页面资源请求。"
+      },
+      "blocked_domains": {
+        "type": "list",
+        "description": "禁止访问的域名黑名单",
+        "default": [],
+        "hint": "黑名单优先于白名单，填写 example.com 会同时阻止其子域名。"
+      },
+      "allow_private_network": {
+        "type": "bool",
+        "description": "允许访问本机和内网地址",
+        "default": false,
+        "hint": "强烈建议保持关闭。关闭时会拒绝 localhost、内网/保留 IP，以及解析到这些地址的域名。"
+      },
+      "navigation_timeout_seconds": {
+        "type": "int",
+        "description": "网页加载超时（秒）",
+        "default": 25,
+        "min": 5,
+        "max": 120,
+        "hint": "页面在这个时间内没有完成指定的加载阶段，就会停止并返回失败。"
+      },
+      "wait_until": {
+        "type": "string",
+        "description": "读取页面前等待到的加载阶段",
+        "options": [
+          "DOM 就绪（推荐）",
+          "页面 load 完成",
+          "网络空闲"
+        ],
+        "default": "DOM 就绪（推荐）",
+        "hint": "多数网站推荐保持 DOM 就绪；“网络空闲”对持续轮询的网站可能更容易超时。"
+      },
+      "extra_wait_ms": {
+        "type": "int",
+        "description": "加载后额外等待（毫秒）",
+        "default": 400,
+        "min": 0,
+        "max": 10000,
+        "hint": "给前端页面一点渲染时间。页面内容缺失时可适当调高，不宜设得过大。"
+      },
+      "max_page_text_chars": {
+        "type": "int",
+        "description": "交给模型的网页正文最大字符数",
+        "default": 12000,
+        "min": 1000,
+        "max": 50000,
+        "hint": "超长正文会保留开头和结尾，中间省略，避免单个网页占满上下文。"
+      },
+      "screenshot_enabled": {
+        "type": "bool",
+        "description": "允许网页工具附带页面截图",
+        "default": true,
+        "hint": "截图仅供当前轮支持视觉的模型阅读，工具完成后不会写入后续会话历史。"
+      },
+      "screenshot_quality": {
+        "type": "int",
+        "description": "截图 JPEG 清晰度",
+        "default": 60,
+        "min": 30,
+        "max": 90,
+        "hint": "数值越高越清晰、占用的视觉上下文也越大。"
+      },
+      "max_screenshot_size_mb": {
+        "type": "int",
+        "description": "单张截图大小上限（MB）",
+        "default": 2,
+        "min": 1,
+        "max": 8,
+        "hint": "超过上限时会放弃截图，只返回文字资料。"
+      },
+      "viewport_width": {
+        "type": "int",
+        "description": "浏览器视口宽度",
+        "default": 1280,
+        "min": 640,
+        "max": 1920
+      },
+      "viewport_height": {
+        "type": "int",
+        "description": "浏览器视口高度",
+        "default": 720,
+        "min": 480,
+        "max": 1440
+      },
+      "max_concurrent_pages": {
+        "type": "int",
+        "description": "同时读取网页数量",
+        "default": 1,
+        "min": 1,
+        "max": 3,
+        "hint": "浏览器较占内存，通常保持 1 即可。修改后建议重载插件。"
+      },
+      "chromium_executable_path": {
+        "type": "string",
+        "description": "自定义 Chromium 可执行文件路径",
+        "default": "",
+        "hint": "通常留空，使用 playwright install chromium 下载的浏览器。只有部署环境已有兼容 Chromium 时才填写。"
+      },
+      "disable_chromium_sandbox": {
+        "type": "bool",
+        "description": "关闭 Chromium 沙箱",
+        "default": false,
+        "hint": "仅当容器以 root 运行且 Chromium 明确报 sandbox 错误时开启。关闭沙箱会降低隔离性。"
+      }
+    }
+  },
+  "twitter": {
+    "type": "object",
+    "description": "网络查询 · X / Twitter",
+    "hint": "设置数据源、链接解析、图片发送、内容过滤和视觉审核。",
+    "ui_category": "网络查询",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 X / Twitter 模块",
+        "default": false,
+        "hint": "默认关闭。开启后，模型可查询公开的 X/Twitter 账号、推文和近期动态；不需要 X 登录 Cookie。"
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 X / Twitter LLM 工具",
+        "default": true,
+        "hint": "控制 find_x_account、get_x_post、get_x_recent_posts 和 search_x_posts。关闭后，命令和自动链接解析仍可单独使用。"
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用 X / Twitter 查询命令",
+        "default": true,
+        "hint": "控制 helper_x_search、helper_x_account、helper_x_recent 和 helper_x_post；使用 helper_ 命名空间，避免与其它 Twitter/X 插件撞指令。"
+      },
+      "auto_parse_mode": {
+        "type": "string",
+        "description": "用户发送 X / Twitter 链接时如何触发",
+        "options": [
+          "跟随 AstrBot（推荐）",
+          "看到 X/Twitter 链接就主动回复",
+          "关闭自动解析"
+        ],
+        "default": "跟随 AstrBot（推荐）",
+        "hint": "“跟随 AstrBot”只在消息本来就会进入 LLM 时补充推文资料，兼容 @、唤醒词和现有屏蔽规则；“主动回复”会让裸链接也触发当前人格回复。"
+      },
+      "auto_parse_attach_images": {
+        "type": "bool",
+        "description": "自动解析时附带通过过滤的图片",
+        "default": false,
+        "hint": "需要当前模型支持图片输入。图片只用于这一轮识图，回复结束后不会写入后续聊天上下文。"
+      },
+      "data_source": {
+        "type": "string",
+        "description": "X / Twitter 数据来源",
+        "options": [
+          "自动（优先 Nitter，失败回退 FxTwitter）",
+          "仅 Nitter",
+          "仅 FxTwitter"
+        ],
+        "default": "自动（优先 Nitter，失败回退 FxTwitter）",
+        "hint": "自动模式仅在下面填写 Nitter 服务地址后才会优先使用 Nitter。Nitter 无法读取、搜索未启用或实例异常时，会自动改用 FxTwitter。"
+      },
+      "nitter_base_url": {
+        "type": "string",
+        "description": "自建 Nitter 服务地址",
+        "default": "",
+        "hint": "填写 AstrBot 运行环境实际能访问的完整地址。若 AstrBot 与 Nitter 在同一台宿主机，可填写 http://127.0.0.1:8585；若它们在不同 Docker 容器，通常填写 http://nitter:8080。留空时自动模式直接使用 FxTwitter。"
+      },
+      "nitter_timeout_seconds": {
+        "type": "int",
+        "description": "Nitter 单次请求超时（秒）",
+        "default": 8,
+        "min": 2,
+        "max": 120,
+        "hint": "自动模式中 Nitter 超时后会改用 FxTwitter。保持较短超时可避免故障实例拖慢整次查询。"
+      },
+      "fxtwitter_api_base": {
+        "type": "string",
+        "description": "FxTwitter 备用 API 地址",
+        "default": "https://api.fxtwitter.com",
+        "hint": "通常不需要修改。只在你使用兼容的自建 FxTwitter API 时填写其它地址。"
+      },
+      "proxy": {
+        "type": "string",
+        "description": "可选 HTTP 代理地址",
+        "default": "",
+        "hint": "例如 http://127.0.0.1:7890。会用于 Nitter、FxTwitter 和媒体下载；本机 Nitter 不需要代理时请留空。这里不是密钥字段，控制台会原样回显，请不要把账号密码写进 URL（http://user:pass@host）；需要认证的代理请在系统或容器层面配置。"
+      },
+      "request_timeout_seconds": {
+        "type": "int",
+        "description": "FxTwitter 和图片请求超时（秒）",
+        "default": 20,
+        "min": 5,
+        "max": 120
+      },
+      "request_retry_count": {
+        "type": "int",
+        "description": "临时网络失败重试次数",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "hint": "资料接口会重试连接和超时错误；图片下载还会重试临时 HTTP 错误、传输截断和图片完整性校验失败。"
+      },
+      "search_result_limit": {
+        "type": "int",
+        "description": "推文搜索默认返回条数",
+        "default": 8,
+        "min": 1,
+        "max": 30
+      },
+      "recent_post_limit": {
+        "type": "int",
+        "description": "账号最近动态默认返回条数",
+        "default": 8,
+        "min": 1,
+        "max": 30
+      },
+      "include_reposts_by_default": {
+        "type": "bool",
+        "description": "账号动态和搜索默认包含转推",
+        "default": false,
+        "hint": "推荐关闭。关闭后，查询画师或 VTuber 的近期内容时只保留账号本人发布的帖子，避免把转推图片误认为该账号作品。LLM 工具仍可在用户明确要求时临时包含转推。"
+      },
+      "filtered_result_max_pages": {
+        "type": "int",
+        "description": "过滤后最多读取页数",
+        "default": 6,
+        "min": 1,
+        "max": 20,
+        "hint": "包含第一页。排除转推或 R18 内容后数量不足时，插件会继续读取更早结果，凑满返回条数或达到这里的上限。数值越大，查询可能越慢，也会增加数据源请求次数。"
+      },
+      "filtered_result_max_candidates": {
+        "type": "int",
+        "description": "过滤后最多扫描候选动态数",
+        "default": 120,
+        "min": 10,
+        "max": 500,
+        "hint": "防止账号连续大量转推时无限向前查找。达到此数量后即使还没凑满也会停止；最终返回条数仍由上面的默认返回条数或本次工具参数决定。"
+      },
+      "max_post_chars": {
+        "type": "int",
+        "description": "单条推文最大文本长度",
+        "default": 4000,
+        "min": 300,
+        "max": 20000,
+        "hint": "超出时自动截断，避免长串引用或正文占满当前模型上下文。"
+      },
+      "max_images_per_request": {
+        "type": "int",
+        "description": "一次最多处理几张安全图片",
+        "default": 4,
+        "min": 0,
+        "max": 12,
+        "hint": "设为 0 可完全关闭 X/Twitter 图片下载、发送和视觉输入。"
+      },
+      "max_image_size_mb": {
+        "type": "int",
+        "description": "单张图片下载大小上限（MB）",
+        "default": 8,
+        "min": 1,
+        "max": 32
+      },
+      "image_quality": {
+        "type": "string",
+        "description": "Twitter 图片清晰度",
+        "options": [
+          "原图",
+          "大图"
+        ],
+        "default": "原图",
+        "hint": "“原图”更清晰也可能更大，仍会受到图片大小上限保护。"
+      },
+      "download_media_before_send": {
+        "type": "bool",
+        "description": "发图前先下载到本地",
+        "default": true,
+        "hint": "推荐保持开启，发送更稳定。插件会逐块下载到文件结尾并校验图片完整性，截断或损坏的图片不会发送。Nitter 代理图片无论此项如何都会先下载，因为 QQ 客户端无法访问服务器的 127.0.0.1 或 Docker 内网地址。"
+      },
+      "include_video_previews": {
+        "type": "bool",
+        "description": "允许处理推文视频封面",
+        "default": true,
+        "hint": "不会下载或分析 X 视频本体，只会把数据源公开提供的封面当作一张图片处理。"
+      },
+      "media_cache_max_files": {
+        "type": "int",
+        "description": "本地 X 图片缓存最多保留文件数",
+        "default": 48,
+        "min": 4,
+        "max": 500,
+        "hint": "仅影响为了发送而下载的图片缓存；超出后删除最旧文件。"
+      },
+      "rate_window_seconds": {
+        "type": "int",
+        "description": "本地查询限速窗口（秒）",
+        "default": 300,
+        "min": 10,
+        "max": 3600
+      },
+      "rate_max_requests": {
+        "type": "int",
+        "description": "限速窗口内最多请求次数",
+        "default": 60,
+        "min": 1,
+        "max": 1000,
+        "hint": "Nitter 和 FxTwitter 请求都会计入，自动回退时可能使用两次请求。"
+      },
+      "r18_filter": {
+        "type": "object",
+        "description": "R18 内容过滤",
+        "items": {
+          "mode": {
+            "type": "string",
+            "description": "文字与敏感标记过滤方式",
+            "options": [
+              "严格过滤（推荐）",
+              "仅平台敏感标记",
+              "关闭"
+            ],
+            "default": "严格过滤（推荐）",
+            "hint": "严格过滤会拦截数据源标记为敏感的内容，也会按下面的关键词过滤推文、引用和账号简介。"
+          },
+          "keywords": {
+            "type": "list",
+            "description": "严格过滤使用的 R18 关键词",
+            "default": [
+              "r18",
+              "r-18",
+              "nsfw",
+              "18+",
+              "adult only",
+              "nudity",
+              "nude",
+              "porn",
+              "色情",
+              "成人向",
+              "成人视频",
+              "裸露",
+              "エロ",
+              "成人向け"
+            ],
+            "hint": "可自由添加、删除或清空。清空后严格模式仍会过滤平台明确标记为敏感的内容，但不再按关键词屏蔽。"
+          }
+        },
+        "collapsed": true
+      },
+      "ai_review": {
+        "type": "object",
+        "description": "可选：AI 图片 R18 审核",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "对每张待发送图片做视觉审核",
+            "default": false,
+            "hint": "默认关闭。开启后，图片只有通过 OpenAI 兼容视觉模型审核才会发送或交给模型；审核接口不可用时会保守地不发送图片。"
+          },
+          "api_base": {
+            "type": "string",
+            "description": "审核模型 OpenAI 兼容 API 地址",
+            "default": "",
+            "hint": "填写 API 根地址或完整的 /v1/chat/completions 地址。只会把待审核图片发送给这里配置的服务。"
+          },
+          "api_key": {
+            "type": "string",
+            "description": "审核模型 API Key",
+            "default": "",
+            "hint": "请勿把 Key 发到聊天中。AstrBot 插件配置会保存该值，请按你的部署环境做好配置文件权限保护。"
+          },
+          "model": {
+            "type": "string",
+            "description": "审核使用的视觉模型名",
+            "default": ""
+          },
+          "timeout_seconds": {
+            "type": "int",
+            "description": "单张图片审核超时（秒）",
+            "default": 25,
+            "min": 5,
+            "max": 120
+          }
+        },
+        "collapsed": true
+      }
+    }
+  },
+  "steam": {
+    "type": "object",
+    "description": "网络查询 · Steam 游戏查询",
+    "hint": "设置游戏搜索、商店链接解析和展示字段。",
+    "ui_category": "网络查询",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 Steam 模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 search_steam_game LLM 工具",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用可配置查询指令名",
+        "default": true
+      },
+      "command_prefixes": {
+        "type": "list",
+        "description": "Steam 查询指令名",
+        "default": [
+          "steam",
+          "查找"
+        ],
+        "hint": "填写命令名即可，插件会自动使用当前 AstrBot 唤醒词缀触发，例如 /steam 或 !steam。旧配置里带 / 的写法也会兼容。指令名至少要有一个，留空会使用内置默认指令名 steam；想彻底关掉请改用上面的「启用可配置查询指令名」开关。"
+      },
+      "auto_parse_links": {
+        "type": "bool",
+        "description": "自动解析 Steam 商店链接",
+        "default": true,
+        "hint": "只解析 store.steampowered.com/app/... 这类链接；纯数字 AppID 的自动触发由下面的选项控制。"
+      },
+      "appid_auto_parse_mode": {
+        "type": "string",
+        "description": "纯数字 AppID 自动触发方式",
+        "options": [
+          "关闭",
+          "需要唤醒词缀",
+          "直接触发"
+        ],
+        "default": "需要唤醒词缀",
+        "hint": "推荐保持“需要唤醒词缀”：例如全局唤醒词缀是 / 时，发送 /778666 才会查 Steam；单独发送 778666 不会触发。"
+      },
+      "country_code": {
+        "type": "string",
+        "description": "Steam 区域代码",
+        "default": "CN"
+      },
+      "show_header_image": {
+        "type": "bool",
+        "description": "发送/返回封面图",
+        "default": true
+      },
+      "show_type": {
+        "type": "bool",
+        "description": "显示类型",
+        "default": true
+      },
+      "show_release_date": {
+        "type": "bool",
+        "description": "显示发售日期",
+        "default": true
+      },
+      "show_developers_publishers": {
+        "type": "bool",
+        "description": "显示开发商和发行商",
+        "default": true
+      },
+      "show_genres": {
+        "type": "bool",
+        "description": "显示分类",
+        "default": true
+      },
+      "show_short_description": {
+        "type": "bool",
+        "description": "显示简介",
+        "default": true
+      },
+      "show_content_descriptors": {
+        "type": "bool",
+        "description": "显示内容提示",
+        "default": true
+      },
+      "max_description_chars": {
+        "type": "int",
+        "description": "简介最大字符数",
+        "default": 500,
+        "min": 80,
+        "max": 3000
+      },
+      "max_search_results": {
+        "type": "int",
+        "description": "关键词搜索候选数量",
+        "default": 5,
+        "min": 1,
+        "max": 20
+      },
+      "http_timeout_seconds": {
+        "type": "float",
+        "description": "Steam 请求超时秒数",
+        "default": 8.0,
+        "min": 2,
+        "max": 60
+      },
+      "rate_window_seconds": {
+        "type": "int",
+        "description": "限速窗口秒数",
+        "default": 600,
+        "min": 1
+      },
+      "rate_max_requests": {
+        "type": "int",
+        "description": "限速窗口内最大请求数",
+        "default": 300,
+        "min": 1
+      },
+      "rate_limited_text": {
+        "type": "string",
+        "description": "触发限速时的提示",
+        "default": "Steam 查询太频繁了，请 {seconds}s 后再试。"
+      },
+      "stop_event_after_response": {
+        "type": "bool",
+        "description": "自动解析 Steam 链接后阻止后续处理",
+        "default": false
+      }
+    }
+  },
+  "anime1": {
+    "type": "object",
+    "description": "网络查询 · Anime1 番剧更新",
+    "hint": "设置番剧指令、更新时段和查询限制。",
+    "ui_category": "网络查询",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用 Anime1 模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 get_anime1_updates / get_anime1_watch_url LLM 工具",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用 anime1、anime1_update、anime1_url 命令",
+        "default": true,
+        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
+      },
+      "update_on_start": {
+        "type": "bool",
+        "description": "插件启动时立即刷新缓存",
+        "default": false
+      },
+      "update_times": {
+        "type": "list",
+        "description": "每日自动更新时间点（小时 0-23）",
+        "default": [],
+        "hint": "例如 [\"1\", \"13\", \"22\"] 表示每天 1:00、13:00、22:00 更新。默认为空，留空表示不定时检查更新（仍可用指令手动查询，或开启「插件启动时立即刷新缓存」）。"
+      },
+      "timeout_seconds": {
+        "type": "int",
+        "description": "请求超时秒数",
+        "default": 20,
+        "min": 3,
+        "max": 120
+      },
+      "default_limit": {
+        "type": "int",
+        "description": "默认返回条数",
+        "default": 20,
+        "min": 1,
+        "max": 200
+      }
+    }
+  },
+  "wallpaper": {
+    "type": "object",
+    "description": "媒体与趣味 · 本地壁纸",
+    "hint": "管理本地图库、抽图指令及存图和删图权限。",
+    "ui_category": "媒体与趣味",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用本地随机壁纸模块",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用壁纸库随机发送指令",
+        "default": true
+      },
+      "libraries": {
+        "type": "template_list",
+        "description": "壁纸库列表",
+        "templates": {
+          "library": {
+            "name": "壁纸库",
+            "items": {
+              "name": {
+                "type": "string",
+                "description": "壁纸库名称",
+                "default": "卡比壁纸"
+              },
+              "path": {
+                "type": "string",
+                "description": "本地图片目录",
+                "default": "",
+                "hint": "留空时使用插件数据目录下的 wallpapers/<库名>。相对路径也会按插件数据目录解析。"
+              },
+              "commands": {
+                "type": "list",
+                "description": "随机抽图指令",
+                "default": [
+                  "卡比壁纸"
+                ],
+                "hint": "填写命令名即可，例如「卡比壁纸」。发送时使用当前 AstrBot 唤醒词缀触发，例如全局唤醒词缀是 / 时发送 /卡比壁纸，是 ! 时发送 !卡比壁纸。旧配置里带 / 的写法也会兼容。"
+              },
+              "caption": {
+                "type": "string",
+                "description": "发送图片时附带的文案",
+                "default": "随机给你摸一张 {library}。",
+                "hint": "可用占位符：{library}、{filename}、{path}"
+              },
+              "send_mode": {
+                "type": "string",
+                "description": "文案发送方式",
+                "options": [
+                  "同一条消息",
+                  "先发文案再发图",
+                  "只发图片"
+                ],
+                "default": "同一条消息"
+              },
+              "recursive": {
+                "type": "bool",
+                "description": "递归扫描子目录",
+                "default": false
+              }
+            }
+          }
+        },
+        "default": [
+          {
+            "__template_key": "library",
+            "name": "卡比壁纸",
+            "path": "",
+            "commands": [
+              "卡比壁纸"
+            ],
+            "caption": "随机给你摸一张 {library}。",
+            "send_mode": "同一条消息",
+            "recursive": false
+          }
+        ]
+      },
+      "add_enabled": {
+        "type": "bool",
+        "description": "启用存图功能",
+        "default": true
+      },
+      "add_commands": {
+        "type": "list",
+        "description": "存图指令",
+        "default": [
+          "存图",
+          "/存图"
+        ],
+        "hint": "填写指令名，群里发送时加当前会话的 AstrBot 触发前缀，例如 /存图 图库名；私聊、@ 或引用当前 Bot 后可省略前缀。配置中的 / 只用于兼容指令名，不会额外启用 / 前缀；留空使用「存图」。"
+      },
+      "delete_enabled": {
+        "type": "bool",
+        "description": "启用删图功能",
+        "default": true
+      },
+      "delete_commands": {
+        "type": "list",
+        "description": "删图指令",
+        "default": [
+          "删图",
+          "/删图"
+        ],
+        "hint": "填写指令名，群里发送时加当前会话的 AstrBot 触发前缀，例如 /删图；私聊、@ 或引用当前 Bot 后可省略前缀。配置中的 / 只用于兼容指令名，不会额外启用 / 前缀；留空使用「删图」。"
+      },
+      "mutate_admin_only": {
+        "type": "bool",
+        "description": "只有管理员可以存图/删图",
+        "default": true
+      },
+      "auto_create_library_on_add": {
+        "type": "bool",
+        "description": "存图到不存在的图库时自动新建",
+        "default": true,
+        "hint": "开启后，带图发送「存图 新图库名」会自动创建图库目录，并把图库条目写入配置。没带图时不会创建。"
+      },
+      "auto_discover_libraries": {
+        "type": "bool",
+        "description": "自动发现 wallpapers 目录下的新图库",
+        "default": true,
+        "hint": "开启后，把图片文件夹放进 wallpapers 子目录即可自动登记为图库并显示，命令名默认取目录名，可随后在壁纸库页改名或删除；只删图库配置但保留图片会在刷新时再次登记，不需要可关闭本开关。"
+      },
+      "allowed_extensions": {
+        "type": "list",
+        "description": "允许的图片扩展名",
+        "default": [
+          ".jpg",
+          ".jpeg",
+          ".png",
+          ".webp",
+          ".gif"
+        ],
+        "hint": "留空会使用内置默认扩展名。"
+      },
+      "max_add_bytes": {
+        "type": "int",
+        "description": "单张图片最大保存字节数",
+        "default": 20971520,
+        "min": 65536,
+        "max": 209715200
+      },
+      "deduplicate_on_add": {
+        "type": "bool",
+        "description": "存图时按 SHA256 去重",
+        "default": true
+      },
+      "stop_event_after_response": {
+        "type": "bool",
+        "description": "壁纸命令响应后阻止后续处理",
+        "default": true
+      }
+    }
+  },
+  "voice": {
+    "type": "object",
+    "description": "媒体与趣味 · 随机语音",
+    "hint": "设置语音来源、指令、自动关键词和缓存。",
+    "ui_category": "媒体与趣味",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用随机语音模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 send_random_voice LLM 工具",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用可配置指令名",
+        "default": true
+      },
+      "api_url": {
+        "type": "string",
+        "description": "随机语音 API URL",
+        "default": "http://api.ocoa.cn/api/hjm.php?type=audio"
+      },
+      "command_prefixes": {
+        "type": "list",
+        "description": "随机语音指令名",
+        "default": [
+          "voice_meme",
+          "随机语音"
+        ],
+        "hint": "填写命令名即可，插件会自动使用当前 AstrBot 唤醒词缀触发，例如 /voice_meme 或 !voice_meme。旧配置里带 / 的写法也会兼容。留空会使用内置默认指令名 voice_meme。"
+      },
+      "auto_trigger_enabled": {
+        "type": "bool",
+        "description": "启用关键词自动触发",
+        "default": true
+      },
+      "trigger_keywords": {
+        "type": "list",
+        "description": "自动触发关键词",
+        "default": [],
+        "hint": "消息里包含其中任意关键词时随机发送语音。默认为空，留空表示不启用关键词自动触发（只剩指令和 LLM 工具可用）。可自行填写「哈基米」等。"
+      },
+      "stop_event_after_response": {
+        "type": "bool",
+        "description": "发送语音后阻止后续处理",
+        "default": true
+      },
+      "timeout_seconds": {
+        "type": "int",
+        "description": "语音下载超时秒数",
+        "default": 15,
+        "min": 3,
+        "max": 120
+      },
+      "max_download_bytes": {
+        "type": "int",
+        "description": "语音最大下载字节数",
+        "default": 8388608,
+        "min": 65536,
+        "max": 52428800
+      },
+      "cache_max_files": {
+        "type": "int",
+        "description": "本地语音缓存最多保留文件数",
+        "default": 30,
+        "min": 1,
+        "max": 500
+      }
+    }
+  },
+  "payqr": {
+    "type": "object",
+    "description": "媒体与趣味 · 收款码",
+    "hint": "上传收款码并设置发送文案。",
+    "ui_category": "媒体与趣味",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用收款码模块",
+        "default": true
+      },
+      "llm_tool_enabled": {
+        "type": "bool",
+        "description": "注册 send_payment_qr LLM 工具",
+        "default": true
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用 payqr、收款码、打钱 命令",
+        "default": true,
+        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
+      },
+      "payment_qr": {
+        "type": "file",
+        "description": "收款码图片",
+        "default": [],
+        "file_types": [
+          ".png",
+          ".jpg",
+          ".jpeg",
+          ".webp",
+          ".gif"
+        ]
+      },
+      "caption": {
+        "type": "string",
+        "description": "发送收款码时附带的文字",
+        "default": "给我打钱！"
+      }
+    }
+  },
+  "rollpig": {
+    "type": "object",
+    "description": "媒体与趣味 · 今日小猪",
+    "hint": "设置群内玩法、自定义小猪素材、字体和卡片缓存。",
+    "ui_category": "媒体与趣味",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用今日小猪模块",
+        "default": true,
+        "hint": "用户可通过下方命令抽取当天固定的今日小猪。本模块不注册 LLM 工具。"
+      },
+      "commands_enabled": {
+        "type": "bool",
+        "description": "启用今日小猪命令",
+        "default": true,
+        "hint": "支持 rollpig、今日小猪、抽小猪、我的小猪；实际触发方式由 AstrBot 全局唤醒词缀决定。"
+      },
+      "allow_mentioned_user": {
+        "type": "bool",
+        "description": "允许查看被 @ 用户的今日小猪",
+        "default": false,
+        "hint": "开启后可发送“/今日小猪 @某人”。只读取真实的 @ 消息段，不会误把普通文本当作目标。"
+      },
+      "mention_target_in_group": {
+        "type": "bool",
+        "description": "群聊结果中 @ 目标用户",
+        "default": true,
+        "hint": "关闭后仍会正常发送结果，只是不再额外 @ 用户。"
+      },
+      "protect_admins": {
+        "type": "bool",
+        "description": "禁止查看管理员的今日小猪",
+        "default": true,
+        "hint": "仅影响查看被 @ 用户的功能；管理员本人抽取自己的今日小猪不受影响。"
+      },
+      "timezone": {
+        "type": "string",
+        "description": "每日刷新时区",
+        "default": "Asia/Shanghai",
+        "hint": "国内通常保持 Asia/Shanghai。每天同一用户只会抽到同一种结果，跨天后自动刷新。"
+      },
+      "card_cache_days": {
+        "type": "int",
+        "description": "生成图片的本地保留天数",
+        "default": 7,
+        "min": 1,
+        "max": 30,
+        "hint": "图片会缓存到插件数据目录，重复查询同一天的同一结果不会重复渲染；过期图片会在下次渲染时清理。"
+      },
+      "custom_catalog_file": {
+        "type": "file",
+        "description": "自定义今日小猪 JSON 素材库",
+        "default": [],
+        "file_types": [
+          ".json"
+        ],
+        "hint": "可选。格式为对象列表，每项包含 id、name、description、analysis。上传后会优先使用自定义素材库。"
+      },
+      "custom_image_dir": {
+        "type": "string",
+        "description": "自定义素材图片目录",
+        "default": "",
+        "hint": "可选。目录中的图片文件名应为素材库的 id，例如 test-pig.png；找不到时会回退到内置图片。相对路径以插件数据目录为基准。"
+      },
+      "font_bold_file": {
+        "type": "string",
+        "description": "今日小猪图片的粗体字体文件路径",
+        "default": "",
+        "hint": "可选。留空则依次尝试 rollpig_assets/font/ 内置字体、系统字体、PIL 默认字体。支持 .otf/.ttf/.ttc/.otc；相对路径以插件数据目录为基准。"
+      },
+      "font_regular_file": {
+        "type": "string",
+        "description": "今日小猪图片的常规字重字体文件路径",
+        "default": "",
+        "hint": "可选。留空则依次尝试 rollpig_assets/font/ 内置字体、系统字体、PIL 默认字体。支持 .otf/.ttf/.ttc/.otc；相对路径以插件数据目录为基准。"
+      }
+    }
+  },
+  "reply_card_reader": {
+    "type": "object",
+    "description": "【旧配置迁移保留（已拆分至独立插件）】",
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "让模型看懂被引用的卡片",
+        "default": true,
+        "hint": "用户引用 QQ 小程序、哔哩哔哩分享、网易云音乐、普通分享、位置或联系人卡片时，提取卡片的来源、标题、描述和链接并放进引用上下文。不会修改原卡片，也不会影响其它插件触发。"
+      },
+      "include_urls": {
+        "type": "bool",
+        "description": "把卡片链接也交给模型",
+        "default": true
+      },
+      "max_summary_chars": {
+        "type": "int",
+        "description": "每条引用的卡片说明最多字符数",
+        "default": 1200,
+        "min": 200,
+        "max": 5000,
+        "hint": "卡片内容过长时会自动截断，避免占用过多上下文。"
+      }
+    },
+    "invisible": true
   },
   "bilibili_video": {
     "type": "object",
@@ -1430,1754 +3254,5 @@
       }
     },
     "invisible": true
-  },
-  "twitter": {
-    "type": "object",
-    "description": "【X / Twitter 资料检索】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 X / Twitter 模块",
-        "default": false,
-        "hint": "默认关闭。开启后，模型可查询公开的 X/Twitter 账号、推文和近期动态；不需要 X 登录 Cookie。"
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 X / Twitter LLM 工具",
-        "default": true,
-        "hint": "控制 find_x_account、get_x_post、get_x_recent_posts 和 search_x_posts。关闭后，命令和自动链接解析仍可单独使用。"
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用 X / Twitter 查询命令",
-        "default": true,
-        "hint": "控制 helper_x_search、helper_x_account、helper_x_recent 和 helper_x_post；使用 helper_ 命名空间，避免与其它 Twitter/X 插件撞指令。"
-      },
-      "auto_parse_mode": {
-        "type": "string",
-        "description": "用户发送 X / Twitter 链接时如何触发",
-        "options": [
-          "跟随 AstrBot（推荐）",
-          "看到 X/Twitter 链接就主动回复",
-          "关闭自动解析"
-        ],
-        "default": "跟随 AstrBot（推荐）",
-        "hint": "“跟随 AstrBot”只在消息本来就会进入 LLM 时补充推文资料，兼容 @、唤醒词和现有屏蔽规则；“主动回复”会让裸链接也触发当前人格回复。"
-      },
-      "auto_parse_attach_images": {
-        "type": "bool",
-        "description": "自动解析时附带通过过滤的图片",
-        "default": false,
-        "hint": "需要当前模型支持图片输入。图片只用于这一轮识图，回复结束后不会写入后续聊天上下文。"
-      },
-      "data_source": {
-        "type": "string",
-        "description": "X / Twitter 数据来源",
-        "options": [
-          "自动（优先 Nitter，失败回退 FxTwitter）",
-          "仅 Nitter",
-          "仅 FxTwitter"
-        ],
-        "default": "自动（优先 Nitter，失败回退 FxTwitter）",
-        "hint": "自动模式仅在下面填写 Nitter 服务地址后才会优先使用 Nitter。Nitter 无法读取、搜索未启用或实例异常时，会自动改用 FxTwitter。"
-      },
-      "nitter_base_url": {
-        "type": "string",
-        "description": "自建 Nitter 服务地址",
-        "default": "",
-        "hint": "填写 AstrBot 运行环境实际能访问的完整地址。若 AstrBot 与 Nitter 在同一台宿主机，可填写 http://127.0.0.1:8585；若它们在不同 Docker 容器，通常填写 http://nitter:8080。留空时自动模式直接使用 FxTwitter。"
-      },
-      "nitter_timeout_seconds": {
-        "type": "int",
-        "description": "Nitter 单次请求超时（秒）",
-        "default": 8,
-        "min": 2,
-        "max": 120,
-        "hint": "自动模式中 Nitter 超时后会改用 FxTwitter。保持较短超时可避免故障实例拖慢整次查询。"
-      },
-      "fxtwitter_api_base": {
-        "type": "string",
-        "description": "FxTwitter 备用 API 地址",
-        "default": "https://api.fxtwitter.com",
-        "hint": "通常不需要修改。只在你使用兼容的自建 FxTwitter API 时填写其它地址。"
-      },
-      "proxy": {
-        "type": "string",
-        "description": "可选 HTTP 代理地址",
-        "default": "",
-        "hint": "例如 http://127.0.0.1:7890。会用于 Nitter、FxTwitter 和媒体下载；本机 Nitter 不需要代理时请留空。这里不是密钥字段，控制台会原样回显，请不要把账号密码写进 URL（http://user:pass@host）；需要认证的代理请在系统或容器层面配置。"
-      },
-      "request_timeout_seconds": {
-        "type": "int",
-        "description": "FxTwitter 和图片请求超时（秒）",
-        "default": 20,
-        "min": 5,
-        "max": 120
-      },
-      "request_retry_count": {
-        "type": "int",
-        "description": "临时网络失败重试次数",
-        "default": 1,
-        "min": 0,
-        "max": 3,
-        "hint": "资料接口会重试连接和超时错误；图片下载还会重试临时 HTTP 错误、传输截断和图片完整性校验失败。"
-      },
-      "search_result_limit": {
-        "type": "int",
-        "description": "推文搜索默认返回条数",
-        "default": 8,
-        "min": 1,
-        "max": 30
-      },
-      "recent_post_limit": {
-        "type": "int",
-        "description": "账号最近动态默认返回条数",
-        "default": 8,
-        "min": 1,
-        "max": 30
-      },
-      "include_reposts_by_default": {
-        "type": "bool",
-        "description": "账号动态和搜索默认包含转推",
-        "default": false,
-        "hint": "推荐关闭。关闭后，查询画师或 VTuber 的近期内容时只保留账号本人发布的帖子，避免把转推图片误认为该账号作品。LLM 工具仍可在用户明确要求时临时包含转推。"
-      },
-      "filtered_result_max_pages": {
-        "type": "int",
-        "description": "过滤后最多读取页数",
-        "default": 6,
-        "min": 1,
-        "max": 20,
-        "hint": "包含第一页。排除转推或 R18 内容后数量不足时，插件会继续读取更早结果，凑满返回条数或达到这里的上限。数值越大，查询可能越慢，也会增加数据源请求次数。"
-      },
-      "filtered_result_max_candidates": {
-        "type": "int",
-        "description": "过滤后最多扫描候选动态数",
-        "default": 120,
-        "min": 10,
-        "max": 500,
-        "hint": "防止账号连续大量转推时无限向前查找。达到此数量后即使还没凑满也会停止；最终返回条数仍由上面的默认返回条数或本次工具参数决定。"
-      },
-      "max_post_chars": {
-        "type": "int",
-        "description": "单条推文最大文本长度",
-        "default": 4000,
-        "min": 300,
-        "max": 20000,
-        "hint": "超出时自动截断，避免长串引用或正文占满当前模型上下文。"
-      },
-      "max_images_per_request": {
-        "type": "int",
-        "description": "一次最多处理几张安全图片",
-        "default": 4,
-        "min": 0,
-        "max": 12,
-        "hint": "设为 0 可完全关闭 X/Twitter 图片下载、发送和视觉输入。"
-      },
-      "max_image_size_mb": {
-        "type": "int",
-        "description": "单张图片下载大小上限（MB）",
-        "default": 8,
-        "min": 1,
-        "max": 32
-      },
-      "image_quality": {
-        "type": "string",
-        "description": "Twitter 图片清晰度",
-        "options": [
-          "原图",
-          "大图"
-        ],
-        "default": "原图",
-        "hint": "“原图”更清晰也可能更大，仍会受到图片大小上限保护。"
-      },
-      "download_media_before_send": {
-        "type": "bool",
-        "description": "发图前先下载到本地",
-        "default": true,
-        "hint": "推荐保持开启，发送更稳定。插件会逐块下载到文件结尾并校验图片完整性，截断或损坏的图片不会发送。Nitter 代理图片无论此项如何都会先下载，因为 QQ 客户端无法访问服务器的 127.0.0.1 或 Docker 内网地址。"
-      },
-      "include_video_previews": {
-        "type": "bool",
-        "description": "允许处理推文视频封面",
-        "default": true,
-        "hint": "不会下载或分析 X 视频本体，只会把数据源公开提供的封面当作一张图片处理。"
-      },
-      "media_cache_max_files": {
-        "type": "int",
-        "description": "本地 X 图片缓存最多保留文件数",
-        "default": 48,
-        "min": 4,
-        "max": 500,
-        "hint": "仅影响为了发送而下载的图片缓存；超出后删除最旧文件。"
-      },
-      "rate_window_seconds": {
-        "type": "int",
-        "description": "本地查询限速窗口（秒）",
-        "default": 300,
-        "min": 10,
-        "max": 3600
-      },
-      "rate_max_requests": {
-        "type": "int",
-        "description": "限速窗口内最多请求次数",
-        "default": 60,
-        "min": 1,
-        "max": 1000,
-        "hint": "Nitter 和 FxTwitter 请求都会计入，自动回退时可能使用两次请求。"
-      },
-      "r18_filter": {
-        "type": "object",
-        "description": "R18 内容过滤",
-        "items": {
-          "mode": {
-            "type": "string",
-            "description": "文字与敏感标记过滤方式",
-            "options": [
-              "严格过滤（推荐）",
-              "仅平台敏感标记",
-              "关闭"
-            ],
-            "default": "严格过滤（推荐）",
-            "hint": "严格过滤会拦截数据源标记为敏感的内容，也会按下面的关键词过滤推文、引用和账号简介。"
-          },
-          "keywords": {
-            "type": "list",
-            "description": "严格过滤使用的 R18 关键词",
-            "default": [
-              "r18",
-              "r-18",
-              "nsfw",
-              "18+",
-              "adult only",
-              "nudity",
-              "nude",
-              "porn",
-              "色情",
-              "成人向",
-              "成人视频",
-              "裸露",
-              "エロ",
-              "成人向け"
-            ],
-            "hint": "可自由添加、删除或清空。清空后严格模式仍会过滤平台明确标记为敏感的内容，但不再按关键词屏蔽。"
-          }
-        }
-      },
-      "ai_review": {
-        "type": "object",
-        "description": "可选：AI 图片 R18 审核",
-        "items": {
-          "enabled": {
-            "type": "bool",
-            "description": "对每张待发送图片做视觉审核",
-            "default": false,
-            "hint": "默认关闭。开启后，图片只有通过 OpenAI 兼容视觉模型审核才会发送或交给模型；审核接口不可用时会保守地不发送图片。"
-          },
-          "api_base": {
-            "type": "string",
-            "description": "审核模型 OpenAI 兼容 API 地址",
-            "default": "",
-            "hint": "填写 API 根地址或完整的 /v1/chat/completions 地址。只会把待审核图片发送给这里配置的服务。"
-          },
-          "api_key": {
-            "type": "string",
-            "description": "审核模型 API Key",
-            "default": "",
-            "hint": "请勿把 Key 发到聊天中。AstrBot 插件配置会保存该值，请按你的部署环境做好配置文件权限保护。"
-          },
-          "model": {
-            "type": "string",
-            "description": "审核使用的视觉模型名",
-            "default": ""
-          },
-          "timeout_seconds": {
-            "type": "int",
-            "description": "单张图片审核超时（秒）",
-            "default": 25,
-            "min": 5,
-            "max": 120
-          }
-        }
-      }
-    }
-  },
-  "web_browser": {
-    "type": "object",
-    "description": "【网页浏览（Playwright）】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用网页浏览模块",
-        "default": false,
-        "hint": "默认关闭。开启后模型才能读取公开网页；还需要在 AstrBot 使用的 Python 环境执行 python -m playwright install chromium。"
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 browse_webpage LLM 工具",
-        "default": true,
-        "hint": "关闭后即使模块已启用，模型也不能调用网页浏览。"
-      },
-      "navigation_timeout_seconds": {
-        "type": "int",
-        "description": "网页加载超时（秒）",
-        "default": 25,
-        "min": 5,
-        "max": 120,
-        "hint": "页面在这个时间内没有完成指定的加载阶段，就会停止并返回失败。"
-      },
-      "wait_until": {
-        "type": "string",
-        "description": "读取页面前等待到的加载阶段",
-        "options": [
-          "DOM 就绪（推荐）",
-          "页面 load 完成",
-          "网络空闲"
-        ],
-        "default": "DOM 就绪（推荐）",
-        "hint": "多数网站推荐保持 DOM 就绪；“网络空闲”对持续轮询的网站可能更容易超时。"
-      },
-      "extra_wait_ms": {
-        "type": "int",
-        "description": "加载后额外等待（毫秒）",
-        "default": 400,
-        "min": 0,
-        "max": 10000,
-        "hint": "给前端页面一点渲染时间。页面内容缺失时可适当调高，不宜设得过大。"
-      },
-      "max_page_text_chars": {
-        "type": "int",
-        "description": "交给模型的网页正文最大字符数",
-        "default": 12000,
-        "min": 1000,
-        "max": 50000,
-        "hint": "超长正文会保留开头和结尾，中间省略，避免单个网页占满上下文。"
-      },
-      "screenshot_enabled": {
-        "type": "bool",
-        "description": "允许网页工具附带页面截图",
-        "default": true,
-        "hint": "截图仅供当前轮支持视觉的模型阅读，工具完成后不会写入后续会话历史。"
-      },
-      "screenshot_quality": {
-        "type": "int",
-        "description": "截图 JPEG 清晰度",
-        "default": 60,
-        "min": 30,
-        "max": 90,
-        "hint": "数值越高越清晰、占用的视觉上下文也越大。"
-      },
-      "max_screenshot_size_mb": {
-        "type": "int",
-        "description": "单张截图大小上限（MB）",
-        "default": 2,
-        "min": 1,
-        "max": 8,
-        "hint": "超过上限时会放弃截图，只返回文字资料。"
-      },
-      "viewport_width": {
-        "type": "int",
-        "description": "浏览器视口宽度",
-        "default": 1280,
-        "min": 640,
-        "max": 1920
-      },
-      "viewport_height": {
-        "type": "int",
-        "description": "浏览器视口高度",
-        "default": 720,
-        "min": 480,
-        "max": 1440
-      },
-      "max_concurrent_pages": {
-        "type": "int",
-        "description": "同时读取网页数量",
-        "default": 1,
-        "min": 1,
-        "max": 3,
-        "hint": "浏览器较占内存，通常保持 1 即可。修改后建议重载插件。"
-      },
-      "allow_private_network": {
-        "type": "bool",
-        "description": "允许访问本机和内网地址",
-        "default": false,
-        "hint": "强烈建议保持关闭。关闭时会拒绝 localhost、内网/保留 IP，以及解析到这些地址的域名。"
-      },
-      "allowed_domains": {
-        "type": "list",
-        "description": "允许访问的域名白名单",
-        "default": [],
-        "hint": "留空表示允许所有公网域名。填写 example.com 会同时匹配其子域名；填写 *.example.com 只匹配子域名。白名单会同时限制页面资源请求。"
-      },
-      "blocked_domains": {
-        "type": "list",
-        "description": "禁止访问的域名黑名单",
-        "default": [],
-        "hint": "黑名单优先于白名单，填写 example.com 会同时阻止其子域名。"
-      },
-      "chromium_executable_path": {
-        "type": "string",
-        "description": "自定义 Chromium 可执行文件路径",
-        "default": "",
-        "hint": "通常留空，使用 playwright install chromium 下载的浏览器。只有部署环境已有兼容 Chromium 时才填写。"
-      },
-      "disable_chromium_sandbox": {
-        "type": "bool",
-        "description": "关闭 Chromium 沙箱",
-        "default": false,
-        "hint": "仅当容器以 root 运行且 Chromium 明确报 sandbox 错误时开启。关闭沙箱会降低隔离性。"
-      }
-    }
-  },
-  "qq_avatar": {
-    "type": "object",
-    "description": "【QQ 头像工具】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 QQ 头像模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 get_qq_avatar LLM 工具",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用 qq_avatar 命令",
-        "default": true,
-        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定，例如 /qq_avatar 或 !qq_avatar。"
-      },
-      "download_image_for_llm": {
-        "type": "bool",
-        "description": "工具调用时下载头像并把图片内容返回给模型",
-        "default": true,
-        "hint": "关闭后只返回头像 URL。下载失败时会自动降级为 URL。"
-      },
-      "default_size": {
-        "type": "string",
-        "description": "默认头像尺寸",
-        "default": "640",
-        "options": [
-          "40",
-          "100",
-          "140",
-          "640"
-        ]
-      },
-      "download_timeout_seconds": {
-        "type": "int",
-        "description": "头像下载超时秒数",
-        "default": 8,
-        "min": 1,
-        "max": 60
-      },
-      "max_download_bytes": {
-        "type": "int",
-        "description": "头像最大下载字节数",
-        "default": 2097152,
-        "min": 65536,
-        "max": 10485760
-      },
-      "auto_change": {
-        "type": "object",
-        "description": "自动更换 bot QQ 头像",
-        "items": {
-          "enabled": {
-            "type": "bool",
-            "description": "启用自动随机更换 bot QQ 头像",
-            "default": false,
-            "hint": "开启后会按下面的 cron 时间表，从头像池目录随机选择一张图片并调用 OneBot 的 set_qq_avatar。"
-          },
-          "image_dir": {
-            "type": "string",
-            "description": "头像池目录",
-            "default": "",
-            "hint": "留空时使用插件数据目录下的 avatar_pool。也可以填绝对路径，或相对插件数据目录的路径。"
-          },
-          "recursive": {
-            "type": "bool",
-            "description": "递归扫描子目录",
-            "default": false,
-            "hint": "开启后头像池目录下面的子文件夹也会一起参与随机抽取。"
-          },
-          "cron_expression": {
-            "type": "string",
-            "description": "更换时间表",
-            "default": "0 8 * * *",
-            "hint": "必须是 5 段 cron：分 时 日 月 周。例如每天 8 点是 0 8 * * *，每 6 小时是 0 */6 * * *。如果只填 4 段，插件会自动在最后补 *。"
-          },
-          "timezone": {
-            "type": "string",
-            "description": "时间表时区",
-            "default": "Asia/Shanghai",
-            "hint": "国内通常保持 Asia/Shanghai 即可。"
-          },
-          "run_on_start": {
-            "type": "bool",
-            "description": "插件启动时立刻换一次",
-            "default": false,
-            "hint": "适合测试，日常使用建议关闭，避免每次重载插件都换头像。"
-          },
-          "avoid_repeat": {
-            "type": "bool",
-            "description": "尽量避免连续两次抽到同一张",
-            "default": true
-          },
-          "allowed_extensions": {
-            "type": "list",
-            "description": "允许参与随机的图片后缀",
-            "default": [
-              ".jpg",
-              ".jpeg",
-              ".png",
-              ".webp"
-            ],
-            "hint": "留空会使用内置默认后缀。"
-          },
-          "platform_id": {
-            "type": "string",
-            "description": "指定 QQ 平台 ID",
-            "default": "",
-            "hint": "留空时使用第一个 aiocqhttp/OneBot 平台。如果你接了多个 QQ 号，可以填 AstrBot 平台 ID 精确指定。"
-          },
-          "manual_command_enabled": {
-            "type": "bool",
-            "description": "启用管理员手动随机换头像命令",
-            "default": true,
-            "hint": "命令名：random_avatar、随机头像、换随机头像、换头像；实际触发仍由 AstrBot 全局唤醒词缀决定。"
-          }
-        }
-      }
-    }
-  },
-  "qq_member": {
-    "type": "object",
-    "description": "【QQ群成员与群详情】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用群成员信息模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 QQ 群成员与群详情 LLM 工具",
-        "hint": "开启后会注册 get_qq_group_member_info、get_qq_group_member_list 和 get_qq_group_info。",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用 qq_member 命令",
-        "default": true,
-        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
-      },
-      "include_raw_extra_fields": {
-        "type": "bool",
-        "description": "附带 OneBot 返回的其它原始字段",
-        "default": true,
-        "hint": "仍会过滤无法证明是当前状态的在线/扩展/自定义状态字段。单人成员查询尝试专用状态接口；成员列表和群统计不推断在线状态。"
-      },
-      "member_list_default_limit": {
-        "type": "int",
-        "description": "成员列表默认返回人数",
-        "default": 80,
-        "min": 1,
-        "max": 300,
-        "hint": "大群成员资料很长。工具会分页返回；需要继续读取时，模型会使用结果提示中的 offset。"
-      },
-      "member_list_max_limit": {
-        "type": "int",
-        "description": "成员列表单次最大返回人数",
-        "default": 200,
-        "min": 1,
-        "max": 500,
-        "hint": "这是 LLM 工具单次调用的硬上限，防止大群成员资料占满上下文。"
-      },
-      "member_list_max_text_chars": {
-        "type": "int",
-        "description": "成员列表结果最大字符数",
-        "default": 16000,
-        "min": 2000,
-        "max": 60000
-      },
-      "group_info_include_member_statistics": {
-        "type": "bool",
-        "description": "群详情默认附带成员统计",
-        "default": true,
-        "hint": "会读取一次成员列表，汇总群主、管理员、成员数、群昵称、头衔和风险标记。"
-      },
-      "group_info_include_honors": {
-        "type": "bool",
-        "description": "群详情默认附带群荣誉",
-        "default": true,
-        "hint": "会尝试读取龙王、群聊之火、群聊炽焰等；适配器不支持时会自动跳过并说明。"
-      },
-      "group_info_honor_member_limit": {
-        "type": "int",
-        "description": "每类群荣誉最多列出人数",
-        "default": 5,
-        "min": 1,
-        "max": 20
-      },
-      "group_info_include_at_all_remain": {
-        "type": "bool",
-        "description": "群详情默认附带 @全体成员配额",
-        "default": true,
-        "hint": "显示的是当前 Bot 账号在该群的 OneBot 可用配额，不代表普通群成员的权限。"
-      },
-      "group_info_include_avatar": {
-        "type": "bool",
-        "description": "群详情默认附带群头像",
-        "default": true,
-        "hint": "开启后，get_qq_group_info 会按群号构造 QQ 公开群头像地址，并在模型请求时下载图片供视觉模型查看。下载超时和大小上限沿用【QQ 头像工具】中的设置；关闭后仍可查询其它群资料。"
-      },
-      "group_info_max_text_chars": {
-        "type": "int",
-        "description": "群详情结果最大字符数",
-        "default": 12000,
-        "min": 2000,
-        "max": 40000
-      }
-    }
-  },
-  "qq_profile": {
-    "type": "object",
-    "description": "【QQ 用户资料 / box】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 QQ 资料模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 get_qq_profile LLM 工具",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用 qq_profile、box、盒、开盒 命令",
-        "default": true,
-        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
-      },
-      "admin_only_other_users": {
-        "type": "bool",
-        "description": "仅管理员可查询他人资料",
-        "default": false
-      },
-      "protected_ids": {
-        "type": "list",
-        "description": "保护名单 QQ 号",
-        "default": [],
-        "hint": "列表里的 QQ 号只允许本人查询。"
-      },
-      "send_avatar_in_command": {
-        "type": "bool",
-        "description": "命令查询时附带头像图片",
-        "default": true
-      },
-      "include_raw_extra_fields": {
-        "type": "bool",
-        "description": "资料查询结果附带原始字段",
-        "default": false,
-        "hint": "保留普通扩展资料，但过滤资料卡中可能残留的在线/自定义状态；当前状态单独通过用户状态接口查询，不支持时明确为未知。"
-      },
-      "max_text_chars": {
-        "type": "int",
-        "description": "资料文本最大长度",
-        "default": 4000,
-        "min": 500,
-        "max": 20000
-      }
-    }
-  },
-  "qq_like": {
-    "type": "object",
-    "description": "【QQ 名片点赞】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用自动 QQ 名片点赞",
-        "default": false,
-        "hint": "默认关闭。开启并配置下方触发词后，给自己点赞的裸词可自动触发，回复由人设开关决定；带当前会话实际 AstrBot 触发前缀时直接点赞并固定回复，不调用 LLM。给指定 @ 用户点赞仍需遵循指令寻址规则。两种模式均受群聊/私聊开关、白名单和冷却等限制；可选的 send_qq_profile_like LLM 工具见下方开关。"
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 send_qq_profile_like LLM 工具",
-        "default": false,
-        "hint": "默认关闭。开启后 LLM 可主动调用该工具给指定 QQ 名片点赞（例如命令触发失败时自行补点），需同时开启上方「启用自动 QQ 名片点赞」。"
-      },
-      "trigger_phrases": {
-        "type": "list",
-        "description": "给自己点赞的触发词",
-        "default": [],
-        "hint": "填写不带 AstrBot 前缀的「赞我」「给我点赞」等正文，完全匹配时给发言者点赞。群聊裸词无需前缀；私聊、@ 或引用当前 Bot 后也可直接发送。无前缀时，人设回复开关开启则由当前人设回复，关闭则固定回复；带当前会话实际触发前缀（如 /赞我 或 !赞我）始终固定回复，不调用 LLM。默认 []，留空关闭此触发方式，不启用内置短语。"
-      },
-      "mention_trigger_prefixes": {
-        "type": "list",
-        "description": "点赞 @ 用户的开头",
-        "default": [],
-        "hint": "填写「赞」等开头，普通群消息仍须加当前会话的 AstrBot 触发前缀，例如 /赞 @某人；私聊、@ 或引用当前 Bot 后可省略前缀。给自己点赞的裸词例外不适用于此项。只处理真正的 @，不会把普通 QQ 号文字当作目标；留空表示关闭该触发方式。"
-      },
-      "allow_group_messages": {
-        "type": "bool",
-        "description": "允许群聊触发",
-        "default": true
-      },
-      "allow_private_messages": {
-        "type": "bool",
-        "description": "允许私聊触发",
-        "default": true
-      },
-      "group_whitelist": {
-        "type": "list",
-        "description": "允许触发的群号白名单",
-        "default": [],
-        "hint": "留空表示所有群都可用；填写后仅列表内的群可触发，私聊不受影响。"
-      },
-      "likes_per_target": {
-        "type": "int",
-        "description": "好友自动点赞次数",
-        "default": 10,
-        "min": 1,
-        "max": 50,
-        "hint": "赞我及点赞 @ 用户时，已确认好友默认尝试 10 下；关系查询失败或关闭时也使用此次数。保留原 likes_per_target 配置。每批最多 10 下，遇到拒绝即停止。LLM 工具明确指定次数时使用其参数，不受本项限制。"
-      },
-      "stranger_likes_per_target": {
-        "type": "int",
-        "description": "陌生人自动点赞次数",
-        "default": 50,
-        "min": 1,
-        "max": 50,
-        "hint": "已查询好友列表且目标不在列表中时默认尝试 50 下，分成最多 5 批，每批最多 10 下；遇到额度、权限或接口错误就停止。请求被接受也不代表实际到账。LLM 工具明确指定次数时使用其参数。"
-      },
-      "max_targets_per_message": {
-        "type": "int",
-        "description": "一条消息最多处理几个 @ 目标",
-        "default": 3,
-        "min": 1,
-        "max": 10
-      },
-      "cooldown_seconds": {
-        "type": "int",
-        "description": "同一用户的点赞冷却秒数",
-        "default": 30,
-        "min": 0,
-        "max": 3600,
-        "hint": "设为 0 可关闭冷却。冷却只防止重复触发，不能绕过 QQ 自己的每日额度。"
-      },
-      "detect_friend_status": {
-        "type": "bool",
-        "description": "查询好友关系以选择次数和说明结果",
-        "default": true,
-        "hint": "会调用 OneBot get_friend_list 并短暂缓存。开启后按好友/陌生人设置选择自动次数；关闭或查询失败时关系未知，使用好友自动次数，不会把请求提交说成实际到账。"
-      },
-      "friend_status_cache_seconds": {
-        "type": "int",
-        "description": "好友关系缓存秒数",
-        "default": 300,
-        "min": 10,
-        "max": 3600
-      },
-      "stop_after_response": {
-        "type": "bool",
-        "description": "固定回复后停止本条消息后续处理",
-        "default": true,
-        "hint": "固定回复时控制是否停止本条事件，建议保持开启。带当前会话实际 AstrBot 触发前缀的点赞始终固定回复并关闭 LLM，不会因关闭此项或开启人设回复而调用 LLM。无前缀且人设回复开启时需继续 AstrBot 默认模型链路，不停止事件。"
-      },
-      "persona_reply": {
-        "type": "object",
-        "description": "使用当前 AstrBot 人设回复",
-        "items": {
-          "enabled": {
-            "type": "bool",
-            "description": "点赞后让当前人设生成回复",
-            "default": false,
-            "hint": "默认关闭，仅控制无 AstrBot 触发前缀的点赞回复：开启后把本次成功或失败结果作为临时事实交给当前会话的默认模型和人设，结果不会写入后续上下文；关闭则固定回复。带当前会话实际触发前缀的点赞始终固定回复，不调用 LLM，不受此开关影响。"
-          }
-        }
-      }
-    }
-  },
-  "bot_profile": {
-    "type": "object",
-    "description": "【Bot QQ 资料管理】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 Bot QQ 资料管理模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 set_bot_qq_profile LLM 工具",
-        "default": false,
-        "hint": "该工具会修改 bot 的 QQ 资料，默认关闭；开启后也仅允许管理员会话调用。"
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用设置头像/昵称/签名/状态、切换人格等管理员命令",
-        "default": true
-      },
-      "sync_name_with_persona": {
-        "type": "bool",
-        "description": "切换人格时同步 bot 昵称与已缓存的人格头像",
-        "default": false
-      }
-    }
-  },
-  "wallpaper": {
-    "type": "object",
-    "description": "【本地随机壁纸】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用本地随机壁纸模块",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用壁纸库随机发送指令",
-        "default": true
-      },
-      "add_enabled": {
-        "type": "bool",
-        "description": "启用存图功能",
-        "default": true
-      },
-      "delete_enabled": {
-        "type": "bool",
-        "description": "启用删图功能",
-        "default": true
-      },
-      "mutate_admin_only": {
-        "type": "bool",
-        "description": "只有管理员可以存图/删图",
-        "default": true
-      },
-      "add_commands": {
-        "type": "list",
-        "description": "存图指令",
-        "default": [
-          "存图",
-          "/存图"
-        ],
-        "hint": "填写指令名，群里发送时加当前会话的 AstrBot 触发前缀，例如 /存图 图库名；私聊、@ 或引用当前 Bot 后可省略前缀。配置中的 / 只用于兼容指令名，不会额外启用 / 前缀；留空使用「存图」。"
-      },
-      "delete_commands": {
-        "type": "list",
-        "description": "删图指令",
-        "default": [
-          "删图",
-          "/删图"
-        ],
-        "hint": "填写指令名，群里发送时加当前会话的 AstrBot 触发前缀，例如 /删图；私聊、@ 或引用当前 Bot 后可省略前缀。配置中的 / 只用于兼容指令名，不会额外启用 / 前缀；留空使用「删图」。"
-      },
-      "allowed_extensions": {
-        "type": "list",
-        "description": "允许的图片扩展名",
-        "default": [
-          ".jpg",
-          ".jpeg",
-          ".png",
-          ".webp",
-          ".gif"
-        ],
-        "hint": "留空会使用内置默认扩展名。"
-      },
-      "max_add_bytes": {
-        "type": "int",
-        "description": "单张图片最大保存字节数",
-        "default": 20971520,
-        "min": 65536,
-        "max": 209715200
-      },
-      "deduplicate_on_add": {
-        "type": "bool",
-        "description": "存图时按 SHA256 去重",
-        "default": true
-      },
-      "stop_event_after_response": {
-        "type": "bool",
-        "description": "壁纸命令响应后阻止后续处理",
-        "default": true
-      },
-      "libraries": {
-        "type": "template_list",
-        "description": "壁纸库列表",
-        "templates": {
-          "library": {
-            "name": "壁纸库",
-            "items": {
-              "name": {
-                "type": "string",
-                "description": "壁纸库名称",
-                "default": "卡比壁纸"
-              },
-              "path": {
-                "type": "string",
-                "description": "本地图片目录",
-                "default": "",
-                "hint": "留空时使用插件数据目录下的 wallpapers/<库名>。相对路径也会按插件数据目录解析。"
-              },
-              "commands": {
-                "type": "list",
-                "description": "随机抽图指令",
-                "default": [
-                  "卡比壁纸"
-                ],
-                "hint": "填写命令名即可，例如「卡比壁纸」。发送时使用当前 AstrBot 唤醒词缀触发，例如全局唤醒词缀是 / 时发送 /卡比壁纸，是 ! 时发送 !卡比壁纸。旧配置里带 / 的写法也会兼容。"
-              },
-              "caption": {
-                "type": "string",
-                "description": "发送图片时附带的文案",
-                "default": "随机给你摸一张 {library}。",
-                "hint": "可用占位符：{library}、{filename}、{path}"
-              },
-              "send_mode": {
-                "type": "string",
-                "description": "文案发送方式",
-                "options": [
-                  "同一条消息",
-                  "先发文案再发图",
-                  "只发图片"
-                ],
-                "default": "同一条消息"
-              },
-              "recursive": {
-                "type": "bool",
-                "description": "递归扫描子目录",
-                "default": false
-              }
-            }
-          }
-        },
-        "default": [
-          {
-            "__template_key": "library",
-            "name": "卡比壁纸",
-            "path": "",
-            "commands": [
-              "卡比壁纸"
-            ],
-            "caption": "随机给你摸一张 {library}。",
-            "send_mode": "同一条消息",
-            "recursive": false
-          }
-        ]
-      },
-      "auto_create_library_on_add": {
-        "type": "bool",
-        "description": "存图到不存在的图库时自动新建",
-        "default": true,
-        "hint": "开启后，带图发送「存图 新图库名」会自动创建图库目录，并把图库条目写入配置。没带图时不会创建。"
-      },
-      "auto_discover_libraries": {
-        "type": "bool",
-        "description": "自动发现 wallpapers 目录下的新图库",
-        "default": true,
-        "hint": "开启后，把图片文件夹放进 wallpapers 子目录即可自动登记为图库并显示，命令名默认取目录名，可随后在壁纸库页改名或删除；只删图库配置但保留图片会在刷新时再次登记，不需要可关闭本开关。"
-      }
-    }
-  },
-  "voice": {
-    "type": "object",
-    "description": "【随机语音】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用随机语音模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 send_random_voice LLM 工具",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用可配置指令名",
-        "default": true
-      },
-      "api_url": {
-        "type": "string",
-        "description": "随机语音 API URL",
-        "default": "http://api.ocoa.cn/api/hjm.php?type=audio"
-      },
-      "command_prefixes": {
-        "type": "list",
-        "description": "随机语音指令名",
-        "default": [
-          "voice_meme",
-          "随机语音"
-        ],
-        "hint": "填写命令名即可，插件会自动使用当前 AstrBot 唤醒词缀触发，例如 /voice_meme 或 !voice_meme。旧配置里带 / 的写法也会兼容。留空会使用内置默认指令名 voice_meme。"
-      },
-      "auto_trigger_enabled": {
-        "type": "bool",
-        "description": "启用关键词自动触发",
-        "default": true
-      },
-      "trigger_keywords": {
-        "type": "list",
-        "description": "自动触发关键词",
-        "default": [],
-        "hint": "消息里包含其中任意关键词时随机发送语音。默认为空，留空表示不启用关键词自动触发（只剩指令和 LLM 工具可用）。可自行填写「哈基米」等。"
-      },
-      "stop_event_after_response": {
-        "type": "bool",
-        "description": "发送语音后阻止后续处理",
-        "default": true
-      },
-      "timeout_seconds": {
-        "type": "int",
-        "description": "语音下载超时秒数",
-        "default": 15,
-        "min": 3,
-        "max": 120
-      },
-      "max_download_bytes": {
-        "type": "int",
-        "description": "语音最大下载字节数",
-        "default": 8388608,
-        "min": 65536,
-        "max": 52428800
-      },
-      "cache_max_files": {
-        "type": "int",
-        "description": "本地语音缓存最多保留文件数",
-        "default": 30,
-        "min": 1,
-        "max": 500
-      }
-    }
-  },
-  "payqr": {
-    "type": "object",
-    "description": "【收款码】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用收款码模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 send_payment_qr LLM 工具",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用 payqr、收款码、打钱 命令",
-        "default": true,
-        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
-      },
-      "payment_qr": {
-        "type": "file",
-        "description": "收款码图片",
-        "default": [],
-        "file_types": [
-          ".png",
-          ".jpg",
-          ".jpeg",
-          ".webp",
-          ".gif"
-        ]
-      },
-      "caption": {
-        "type": "string",
-        "description": "发送收款码时附带的文字",
-        "default": "给我打钱！"
-      }
-    }
-  },
-  "anime1": {
-    "type": "object",
-    "description": "【Anime1 番剧更新】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 Anime1 模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 get_anime1_updates / get_anime1_watch_url LLM 工具",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用 anime1、anime1_update、anime1_url 命令",
-        "default": true,
-        "hint": "实际触发方式由 AstrBot 全局唤醒词缀决定。"
-      },
-      "update_on_start": {
-        "type": "bool",
-        "description": "插件启动时立即刷新缓存",
-        "default": false
-      },
-      "update_times": {
-        "type": "list",
-        "description": "每日自动更新时间点（小时 0-23）",
-        "default": [],
-        "hint": "例如 [\"1\", \"13\", \"22\"] 表示每天 1:00、13:00、22:00 更新。默认为空，留空表示不定时检查更新（仍可用指令手动查询，或开启「插件启动时立即刷新缓存」）。"
-      },
-      "timeout_seconds": {
-        "type": "int",
-        "description": "请求超时秒数",
-        "default": 20,
-        "min": 3,
-        "max": 120
-      },
-      "default_limit": {
-        "type": "int",
-        "description": "默认返回条数",
-        "default": 20,
-        "min": 1,
-        "max": 200
-      }
-    }
-  },
-  "steam": {
-    "type": "object",
-    "description": "【Steam 游戏查询】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用 Steam 模块",
-        "default": true
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 search_steam_game LLM 工具",
-        "default": true
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用可配置查询指令名",
-        "default": true
-      },
-      "command_prefixes": {
-        "type": "list",
-        "description": "Steam 查询指令名",
-        "default": [
-          "steam",
-          "查找"
-        ],
-        "hint": "填写命令名即可，插件会自动使用当前 AstrBot 唤醒词缀触发，例如 /steam 或 !steam。旧配置里带 / 的写法也会兼容。指令名至少要有一个，留空会使用内置默认指令名 steam；想彻底关掉请改用上面的「启用可配置查询指令名」开关。"
-      },
-      "auto_parse_links": {
-        "type": "bool",
-        "description": "自动解析 Steam 商店链接",
-        "default": true,
-        "hint": "只解析 store.steampowered.com/app/... 这类链接；纯数字 AppID 的自动触发由下面的选项控制。"
-      },
-      "appid_auto_parse_mode": {
-        "type": "string",
-        "description": "纯数字 AppID 自动触发方式",
-        "options": [
-          "关闭",
-          "需要唤醒词缀",
-          "直接触发"
-        ],
-        "default": "需要唤醒词缀",
-        "hint": "推荐保持“需要唤醒词缀”：例如全局唤醒词缀是 / 时，发送 /778666 才会查 Steam；单独发送 778666 不会触发。"
-      },
-      "country_code": {
-        "type": "string",
-        "description": "Steam 区域代码",
-        "default": "CN"
-      },
-      "show_header_image": {
-        "type": "bool",
-        "description": "发送/返回封面图",
-        "default": true
-      },
-      "show_type": {
-        "type": "bool",
-        "description": "显示类型",
-        "default": true
-      },
-      "show_release_date": {
-        "type": "bool",
-        "description": "显示发售日期",
-        "default": true
-      },
-      "show_developers_publishers": {
-        "type": "bool",
-        "description": "显示开发商和发行商",
-        "default": true
-      },
-      "show_genres": {
-        "type": "bool",
-        "description": "显示分类",
-        "default": true
-      },
-      "show_short_description": {
-        "type": "bool",
-        "description": "显示简介",
-        "default": true
-      },
-      "show_content_descriptors": {
-        "type": "bool",
-        "description": "显示内容提示",
-        "default": true
-      },
-      "max_description_chars": {
-        "type": "int",
-        "description": "简介最大字符数",
-        "default": 500,
-        "min": 80,
-        "max": 3000
-      },
-      "max_search_results": {
-        "type": "int",
-        "description": "关键词搜索候选数量",
-        "default": 5,
-        "min": 1,
-        "max": 20
-      },
-      "http_timeout_seconds": {
-        "type": "float",
-        "description": "Steam 请求超时秒数",
-        "default": 8.0,
-        "min": 2,
-        "max": 60
-      },
-      "rate_window_seconds": {
-        "type": "int",
-        "description": "限速窗口秒数",
-        "default": 600,
-        "min": 1
-      },
-      "rate_max_requests": {
-        "type": "int",
-        "description": "限速窗口内最大请求数",
-        "default": 300,
-        "min": 1
-      },
-      "rate_limited_text": {
-        "type": "string",
-        "description": "触发限速时的提示",
-        "default": "Steam 查询太频繁了，请 {seconds}s 后再试。"
-      },
-      "stop_event_after_response": {
-        "type": "bool",
-        "description": "自动解析 Steam 链接后阻止后续处理",
-        "default": false
-      }
-    }
-  },
-  "rollpig": {
-    "type": "object",
-    "description": "【今日小猪】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用今日小猪模块",
-        "default": true,
-        "hint": "用户可通过下方命令抽取当天固定的今日小猪。本模块不注册 LLM 工具。"
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用今日小猪命令",
-        "default": true,
-        "hint": "支持 rollpig、今日小猪、抽小猪、我的小猪；实际触发方式由 AstrBot 全局唤醒词缀决定。"
-      },
-      "allow_mentioned_user": {
-        "type": "bool",
-        "description": "允许查看被 @ 用户的今日小猪",
-        "default": false,
-        "hint": "开启后可发送“/今日小猪 @某人”。只读取真实的 @ 消息段，不会误把普通文本当作目标。"
-      },
-      "mention_target_in_group": {
-        "type": "bool",
-        "description": "群聊结果中 @ 目标用户",
-        "default": true,
-        "hint": "关闭后仍会正常发送结果，只是不再额外 @ 用户。"
-      },
-      "protect_admins": {
-        "type": "bool",
-        "description": "禁止查看管理员的今日小猪",
-        "default": true,
-        "hint": "仅影响查看被 @ 用户的功能；管理员本人抽取自己的今日小猪不受影响。"
-      },
-      "timezone": {
-        "type": "string",
-        "description": "每日刷新时区",
-        "default": "Asia/Shanghai",
-        "hint": "国内通常保持 Asia/Shanghai。每天同一用户只会抽到同一种结果，跨天后自动刷新。"
-      },
-      "card_cache_days": {
-        "type": "int",
-        "description": "生成图片的本地保留天数",
-        "default": 7,
-        "min": 1,
-        "max": 30,
-        "hint": "图片会缓存到插件数据目录，重复查询同一天的同一结果不会重复渲染；过期图片会在下次渲染时清理。"
-      },
-      "custom_catalog_file": {
-        "type": "file",
-        "description": "自定义今日小猪 JSON 素材库",
-        "default": [],
-        "file_types": [
-          ".json"
-        ],
-        "hint": "可选。格式为对象列表，每项包含 id、name、description、analysis。上传后会优先使用自定义素材库。"
-      },
-      "custom_image_dir": {
-        "type": "string",
-        "description": "自定义素材图片目录",
-        "default": "",
-        "hint": "可选。目录中的图片文件名应为素材库的 id，例如 test-pig.png；找不到时会回退到内置图片。相对路径以插件数据目录为基准。"
-      },
-      "font_bold_file": {
-        "type": "string",
-        "description": "今日小猪图片的粗体字体文件路径",
-        "default": "",
-        "hint": "可选。留空则依次尝试 rollpig_assets/font/ 内置字体、系统字体、PIL 默认字体。支持 .otf/.ttf/.ttc/.otc；相对路径以插件数据目录为基准。"
-      },
-      "font_regular_file": {
-        "type": "string",
-        "description": "今日小猪图片的常规字重字体文件路径",
-        "default": "",
-        "hint": "可选。留空则依次尝试 rollpig_assets/font/ 内置字体、系统字体、PIL 默认字体。支持 .otf/.ttf/.ttc/.otc；相对路径以插件数据目录为基准。"
-      }
-    }
-  },
-  "poke": {
-    "type": "object",
-    "description": "【戳一戳互动】",
-    "items": {
-      "enabled": {
-        "type": "bool",
-        "description": "启用戳一戳互动模块",
-        "default": false,
-        "hint": "默认关闭。开启后才会启用本模块的监听、命令、LLM 工具和可选定时任务。"
-      },
-      "listen_enabled": {
-        "type": "bool",
-        "description": "监听用户戳一戳",
-        "default": true,
-        "hint": "Bot 被戳时按下方权重随机选择一种回复；关闭后仍可单独使用主动戳命令、LLM 工具和定时任务。"
-      },
-      "commands_enabled": {
-        "type": "bool",
-        "description": "启用戳一戳命令",
-        "default": true,
-        "hint": "支持“/戳 @某人 2”“/戳我”和管理员专用的“/戳全体成员”。实际前缀由 AstrBot 全局唤醒词缀决定。"
-      },
-      "llm_tool_enabled": {
-        "type": "bool",
-        "description": "注册 poke_qq_user LLM 工具",
-        "default": true,
-        "hint": "允许当前模型在合适的互动场景中主动戳指定 QQ 用户；次数仍受主动戳上限约束。"
-      },
-      "user_cooldown_seconds": {
-        "type": "float",
-        "description": "同一用户触发冷却秒数",
-        "default": 10,
-        "slider": {
-          "min": 0,
-          "max": 300,
-          "step": 1
-        },
-        "hint": "冷却期间该用户继续戳 Bot 不会再次回复。设为 0 可关闭用户冷却。"
-      },
-      "group_cooldown_seconds": {
-        "type": "float",
-        "description": "同一群触发冷却秒数",
-        "default": 2,
-        "slider": {
-          "min": 0,
-          "max": 300,
-          "step": 1
-        },
-        "hint": "一个群刚触发回复后，短时间内该群其他人的戳一戳也不会触发。设为 0 可关闭。"
-      },
-      "follow_probability": {
-        "type": "float",
-        "description": "跟戳其他人的概率",
-        "default": 0,
-        "slider": {
-          "min": 0,
-          "max": 1,
-          "step": 0.01
-        },
-        "hint": "检测到群里有人戳了别人时，Bot 跟着戳被戳者一次的概率。0 表示关闭，1 表示每次都跟戳。"
-      },
-      "antipoke": {
-        "type": "object",
-        "description": "【回复动作：反戳】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "反戳权重",
-            "default": 10,
-            "min": 0,
-            "max": 100,
-            "hint": "概率等于本项权重除以所有当前可用动作的权重总和；0 表示禁用。"
-          },
-          "max_times": {
-            "type": "int",
-            "description": "单次最多反戳几下",
-            "default": 3,
-            "min": 1,
-            "max": 10
-          }
-        }
-      },
-      "llm_reply": {
-        "type": "object",
-        "description": "【回复动作：当前人设回复】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "人设回复权重",
-            "default": 10,
-            "min": 0,
-            "max": 100,
-            "hint": "使用当前会话的默认模型、上下文和 AstrBot 人格自然回复；0 表示禁用。"
-          },
-          "prompt_template": {
-            "type": "text",
-            "description": "人设回复提示模板",
-            "default": "{username}（QQ {user_id}）戳了你一下。\n【重要】请按优先级判断并回应：\n1. 首先检查上下文中用户最近的消息：\n   - 如果用户刚发了消息但没@你，直接回应那条消息。\n   - 如果有未回答的问题，回答它。\n   - 如果有正在讨论的话题，继续该话题。\n2. 如果你之前说了什么，用户可能在回应，顺着对话继续。\n3. 只有当上下文完全为空时，才可以俏皮回应戳一戳本身。\n不要主动开新话题，不要撒娇卖萌，优先延续现有对话。",
-            "hint": "可用变量：{username}、{user_id}、{group_id}。"
-          }
-        }
-      },
-      "qq_face": {
-        "type": "object",
-        "description": "【回复动作：QQ 表情】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "QQ 表情权重",
-            "default": 10,
-            "min": 0,
-            "max": 100
-          },
-          "face_ids": {
-            "type": "list",
-            "description": "可随机使用的 QQ 表情 ID",
-            "default": [
-              1,
-              14,
-              23,
-              46,
-              97,
-              98,
-              265,
-              266,
-              267,
-              312
-            ]
-          },
-          "max_count": {
-            "type": "int",
-            "description": "一条消息最多重复几个表情",
-            "default": 3,
-            "min": 1,
-            "max": 8
-          }
-        }
-      },
-      "image_reply": {
-        "type": "object",
-        "description": "【回复动作：本地图片】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "本地图片权重",
-            "default": 0,
-            "min": 0,
-            "max": 100,
-            "hint": "先配置图片或目录，再把权重调到大于 0；没有可用图片时本动作会自动跳过。"
-          },
-          "files": {
-            "type": "file",
-            "description": "上传或选择图片",
-            "default": [],
-            "file_types": [
-              ".png",
-              ".jpg",
-              ".jpeg",
-              ".webp",
-              ".gif"
-            ]
-          },
-          "directories": {
-            "type": "list",
-            "description": "额外图片目录",
-            "default": [],
-            "hint": "支持绝对路径；相对路径也会从插件数据目录查找。"
-          },
-          "recursive": {
-            "type": "bool",
-            "description": "同时扫描图片目录的子目录",
-            "default": true
-          }
-        }
-      },
-      "voice_reply": {
-        "type": "object",
-        "description": "【回复动作：本地语音】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "本地语音权重",
-            "default": 0,
-            "min": 0,
-            "max": 100,
-            "hint": "没有可用音频时本动作会自动跳过。"
-          },
-          "files": {
-            "type": "file",
-            "description": "上传或选择音频",
-            "default": [],
-            "file_types": [
-              ".mp3",
-              ".wav",
-              ".ogg",
-              ".flac",
-              ".m4a",
-              ".aac",
-              ".amr",
-              ".silk"
-            ]
-          },
-          "directories": {
-            "type": "list",
-            "description": "额外音频目录",
-            "default": []
-          },
-          "recursive": {
-            "type": "bool",
-            "description": "同时扫描音频目录的子目录",
-            "default": true
-          }
-        }
-      },
-      "mute_reply": {
-        "type": "object",
-        "description": "【回复动作：禁言后按人设回复】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "禁言权重",
-            "default": 0,
-            "min": 0,
-            "max": 100,
-            "hint": "默认关闭。只有群聊、Bot 权限足够且目标身份允许时才会禁言；失败时不会伪装成成功。"
-          },
-          "duration_seconds": {
-            "type": "int",
-            "description": "基础禁言秒数",
-            "default": 60,
-            "min": 1,
-            "max": 86400
-          },
-          "random_delta_seconds": {
-            "type": "int",
-            "description": "禁言时长随机浮动秒数",
-            "default": 30,
-            "min": 0,
-            "max": 3600,
-            "hint": "实际时长会在“基础时长 ± 浮动值”之间随机，并限制在 1 秒至 1 天。"
-          },
-          "success_prompt_template": {
-            "type": "text",
-            "description": "禁言成功的人设提示",
-            "default": "{username} 戳了你一下，随后被禁言 {duration} 秒。请按当前人格用一句话自然回应。",
-            "hint": "可用变量：{username}、{user_id}、{group_id}、{duration}、{bot_role}、{target_role}。群身份来自本次 OneBot 群成员查询，回复还会附带实际执行结果。"
-          },
-          "failure_prompt_template": {
-            "type": "text",
-            "description": "禁言失败的人设提示",
-            "default": "{username} 戳了你一下，此次未确认禁言成功，原因：{reason}。请你用一句话吐槽一下, 考虑上下文",
-            "hint": "可用变量：{username}、{user_id}、{group_id}、{reason}、{bot_role}、{target_role}。{reason} 会填充本次实际原因；回复同时附带双方群身份和执行结果，可按人设调整语气。"
-          }
-        }
-      },
-      "command_reply": {
-        "type": "object",
-        "description": "【回复动作：调用其它插件命令】",
-        "items": {
-          "weight": {
-            "type": "int",
-            "description": "随机命令权重",
-            "default": 10,
-            "min": 0,
-            "max": 100,
-            "hint": "随机选择下方一条命令作为 Bot 自己发起的内部事件，并把原戳一戳用户作为 @ 目标交给其它插件。"
-          },
-          "commands": {
-            "type": "list",
-            "description": "可随机调用的命令列表",
-            "default": [
-              "盒",
-              "怒撕",
-              "咖波撕",
-              "拍",
-              "摸",
-              "捏",
-              "啃",
-              "踩",
-              "锤",
-              "上香",
-              "小丑"
-            ],
-            "hint": "可直接填写命令名，也可带当前 AstrBot 唤醒词缀；插件会统一去掉词缀后再交给命令系统。目标插件不存在或命令无效时不会改为让 LLM 对话。"
-          }
-        }
-      },
-      "command_reply_actions": {
-        "type": "template_list",
-        "description": "【回复动作：按条目加权调用其它插件命令】",
-        "default": [],
-        "hint": "可添加或删除多个命令动作，每条独立设置权重和随机命令池；仅在群聊中与原 command_reply、反戳、人设等所有当前可用动作一起按权重抽选。默认空列表，不改变原配置的抽选概率。",
-        "templates": {
-          "command_reply": {
-            "name": "调用其它插件命令",
-            "items": {
-              "name": {
-                "type": "string",
-                "description": "条目名称",
-                "default": "",
-                "hint": "仅用于识别条目，不影响命令内容或抽选概率。"
-              },
-              "enabled": {
-                "type": "bool",
-                "description": "启用该条目",
-                "default": true,
-                "hint": "关闭后，该条目不参与随机抽选，也不包含在导出的戳命令列表中。"
-              },
-              "weight": {
-                "type": "int",
-                "description": "条目权重",
-                "default": 10,
-                "min": 0,
-                "max": 100,
-                "hint": "该条目的选中概率等于其权重除以所有当前可用动作的权重总和；0 表示禁用。命令池内的命令等概率抽选，只填一条命令即可单独控制该命令的权重。"
-              },
-              "commands": {
-                "type": "list",
-                "description": "该条目的随机命令池",
-                "default": [],
-                "hint": "选中该条目后，等概率调用池内一条命令。留空会完全禁用该条目，不会回落到原 command_reply.commands 或默认命令池。可填写命令名或带当前 AstrBot 唤醒词缀的命令。"
-              }
-            }
-          }
-        }
-      },
-      "outgoing": {
-        "type": "object",
-        "description": "【主动戳设置】",
-        "items": {
-          "max_times": {
-            "type": "int",
-            "description": "单个目标每次最多戳几下",
-            "default": 5,
-            "min": 1,
-            "max": 20,
-            "hint": "命令和 LLM 工具都会受到此上限约束。"
-          },
-          "interval_seconds": {
-            "type": "float",
-            "description": "连续发送间隔秒数",
-            "default": 0.5,
-            "slider": {
-              "min": 0,
-              "max": 10,
-              "step": 0.1
-            },
-            "hint": "适当间隔可降低连续调用造成的风控风险。"
-          },
-          "max_group_targets": {
-            "type": "int",
-            "description": "戳全体成员最多处理人数",
-            "default": 200,
-            "min": 1,
-            "max": 500,
-            "hint": "群人数超过上限时随机抽取；戳全体成员仅管理员可用。"
-          },
-          "max_direct_targets": {
-            "type": "int",
-            "description": "普通戳命令最多指定人数",
-            "default": 5,
-            "min": 1,
-            "max": 50,
-            "hint": "限制一条“/戳”消息中通过 @ 或 QQ 号指定的目标数，避免一次调用过多用户。"
-          },
-          "keyword_enabled": {
-            "type": "bool",
-            "description": "启用关键词主动戳",
-            "default": false,
-            "hint": "用户消息包含下方关键词时戳该用户一次。默认关闭。"
-          },
-          "keyword_requires_wake": {
-            "type": "bool",
-            "description": "关键词必须先正常唤醒 Bot",
-            "default": true,
-            "hint": "建议保持开启，避免普通群聊中的关键词让 Bot 自行戳人。"
-          },
-          "keywords": {
-            "type": "list",
-            "description": "主动戳关键词",
-            "default": [
-              "笨蛋",
-              "人机",
-              "机器人",
-              "bot"
-            ]
-          }
-        }
-      },
-      "scheduler": {
-        "type": "object",
-        "description": "【定时戳设置】",
-        "items": {
-          "enabled": {
-            "type": "bool",
-            "description": "启用定时戳",
-            "default": false,
-            "hint": "默认关闭；目标列表为空时即使开启也不会发送。"
-          },
-          "cron_expression": {
-            "type": "string",
-            "description": "五段 Cron 表达式",
-            "default": "30 22 * * *",
-            "hint": "格式为“分 时 日 月 周”。例如 30 22 * * * 表示每天 22:30。"
-          },
-          "timezone": {
-            "type": "string",
-            "description": "定时任务时区",
-            "default": "Asia/Shanghai"
-          },
-          "targets": {
-            "type": "list",
-            "description": "定时戳目标",
-            "default": [],
-            "hint": "每行格式为 群号:QQ号，例如 123456789:987654321。插件不会预置任何真实群号或 QQ 号。"
-          },
-          "times": {
-            "type": "int",
-            "description": "每个目标每次戳几下",
-            "default": 1,
-            "min": 1,
-            "max": 20
-          },
-          "platform_id": {
-            "type": "string",
-            "description": "指定 OneBot 平台实例 ID",
-            "default": "",
-            "hint": "只有一个 AIOCQHTTP/NapCat 实例时留空；多实例时填写 AstrBot 平台配置 ID。"
-          }
-        }
-      }
-    }
   }
 }

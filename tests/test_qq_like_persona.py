@@ -6,11 +6,13 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import astrbot.api.message_components as Comp
 from astrbot.api.event import MessageEventResult
-from astrbot.core.agent.message import Message, TextPart, dump_messages_with_checkpoints
+from astrbot.core.agent.message import Message, TextPart
 
 from astrbot_plugin_helper_tools.main import HelperToolsPlugin
 from astrbot_plugin_helper_tools.onebot_compat import reset_compat_caches
 from astrbot_plugin_helper_tools.qq_like_service import QQProfileLikeService
+
+from . import dump_history
 
 
 class FakeBot:
@@ -217,7 +219,7 @@ class QQProfileLikePersonaTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("QQ 名片点赞动作已经由插件完成", part.text)
         self.assertIn(fact, part.text)
         self.assertTrue(getattr(part, "_no_save", False))
-        persisted = dump_messages_with_checkpoints(
+        persisted = dump_history(
             [Message(role="user", content=request.extra_user_content_parts)]
         )
         self.assertEqual(

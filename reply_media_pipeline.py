@@ -17,6 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 _OWNER_ATTRIBUTE = "_helper_tools_reply_media_pipeline_owner"
 _PREVIOUS_ATTRIBUTE = "_helper_tools_reply_media_pipeline_previous"
 _SELF_ATTRIBUTE = "_helper_tools_reply_media_pipeline_wrapper"
+_BUILDER_MODULE = "astrbot.core.astr_agent_runtime.main_agent.builder"
+_PREPARE_MODULES = (_BUILDER_MODULE, "astrbot.core.astr_main_agent")
 
 
 class ReplyMediaRequestPipeline:
@@ -47,13 +49,17 @@ class ReplyMediaRequestPipeline:
         """
         if self._active:
             return True
-        try:
-            module = importlib.import_module("astrbot.core.astr_main_agent")
-        except ImportError:
+        for module_name in _PREPARE_MODULES:
+            try:
+                module = importlib.import_module(module_name)
+            except ImportError:
+                continue
+            previous = getattr(module, "prepare_request_images", None)
+            if callable(previous):
+                break
+        else:
             return False
-        previous = getattr(module, "prepare_request_images", None)
-        if not callable(previous):
-            return False
+        uses_builder = module_name == _BUILDER_MODULE
         owner_ref = weakref.ref(self)
 
         @functools.wraps(previous)
@@ -82,7 +88,10 @@ class ReplyMediaRequestPipeline:
                         for source, value in prepared.items()
                     }
                     setattr(request, IMAGE_REF_MAP_ATTRIBUTE, mapping)
-                if kwargs.get("finalize", True) is not False:
+                # The new builder passes captioned_refs on its first pass, before
+                # on_llm_request can apply the wake guard and add more images.
+                before_request_hooks = uses_builder and "captioned_refs" in kwargs
+                if kwargs.get("finalize", True) is not False and not before_request_hooks:
                     await owner._callback(event, request)
             except Exception as exc:  # noqa: BLE001 - provenance cannot fail the core request
                 _LOGGER.warning(

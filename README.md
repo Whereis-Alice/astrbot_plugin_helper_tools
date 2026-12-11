@@ -4,7 +4,7 @@
 
 为 AstrBot 提供一组可由 LLM 主动调用、也可通过消息或命令使用的 QQ / OneBot 辅助能力。插件按模块组织配置，当前包含 X/Twitter 资料检索、网页浏览、环境感知、QQ 防撤回、群聊历史检索、QQ 信息、QQ 名片点赞、戳一戳互动、今日小猪、引用媒体标注、Anime1、收款码、随机语音、Steam、唤醒增强、本地壁纸和 Bot QQ 资料管理。
 
-- 当前版本：`v2.5.1`
+- 当前版本：`v2.7.0`
 - AstrBot：`>=4.16,<5`
 - 更新记录：[CHANGELOG.md](CHANGELOG.md)
 
@@ -578,21 +578,15 @@ v2.4.0 新增 `poke.command_reply_actions`（`template_list`）。在控制台�
 
 ## 配置分组
 
-| 分组 | 内容 |
+在 AstrBot 4.30 或更新的插件配置页，点击模块标题即可展开。首次打开默认展开「插件总开关」，其余模块可以按需展开。辅助工具控制台的「模块配置」按同样的用途排列，支持搜索字段、只看已启用的模块和一键展开或收起。升级时会沿用已保存的配置。
+
+| 分类 | 配置模块 |
 | --- | --- |
-| `general` | 插件总开关、额外的 OneBot 平台名 `onebot_platform_names` |
-| `perception` | 当前时间、节假日、农历、平台、真实 QQ 身份和 Bot 自己的群身份感知 |
-| `chat_history` | 当前 QQ 群历史检索、本地保留、OneBot 回填和可选 T2I 卡片 |
-| `twitter` | X/Twitter 数据源、Nitter、自动解析、图片、R18 过滤和可选 AI 审核 |
-| `reply_media_guard` | 引用自身图片来源标记 |
-| `wake` | 唤醒、屏蔽、阻塞和防抖 |
-| `wallpaper` | 多图库、抽图、存图和删图 |
-| `qq_avatar` / `qq_member` / `qq_profile` | QQ 头像、单成员资料、群成员列表、群详情和综合资料 |
-| `qq_like` | 自动 QQ 名片点赞、陌生人限制提示和可选人设回复 |
-| `rollpig` | 今日小猪、查看被 @ 用户、自定义素材和卡片缓存 |
-| `poke` | 被戳随机回复、主动戳、随机插件命令、LLM 工具和定时戳 |
-| `payqr` / `anime1` / `voice` / `steam` | 各辅助工具独立配置 |
-| `bot_profile` | Bot QQ 资料管理和高风险工具开关 |
+| 基础与控制台 | 插件总开关与 OneBot 平台名 `general`、控制台与运行记录 `webui` |
+| 会话与上下文 | 唤醒增强 `wake`、环境感知 `perception`、引用图片来源 `reply_media_guard`、群聊历史与自动回顾 `chat_history` |
+| QQ 资料与互动 | 头像查询与自动更换 `qq_avatar`、群成员与群详情 `qq_member`、用户资料 `qq_profile`、Bot 资料管理 `bot_profile`、名片点赞 `qq_like`、戳一戳 `poke`、防撤回 `anti_revoke` |
+| 网络查询 | 网页浏览 `web_browser`、X / Twitter `twitter`、Steam `steam`、Anime1 `anime1` |
+| 媒体与趣味 | 本地壁纸 `wallpaper`、随机语音 `voice`、收款码 `payqr`、今日小猪 `rollpig` |
 
 ## OneBot 协议端兼容性
 

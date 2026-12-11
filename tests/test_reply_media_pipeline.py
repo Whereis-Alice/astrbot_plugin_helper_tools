@@ -91,6 +91,23 @@ class ReplyMediaPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(request.annotated)
         await pipeline.stop()
 
+    async def test_builder_runs_provenance_after_request_hooks(self) -> None:
+        callback = AsyncMock()
+        pipeline = ReplyMediaRequestPipeline(callback)
+        self.assertTrue(await pipeline.start())
+        wrapper = self.module.prepare_request_images
+        request = SimpleNamespace(image_urls=["final.png"])
+        event = object()
+        prepared = {"original.png": {"path": "final.png"}}
+
+        await wrapper(request, event, prepared=prepared, captioned_refs=set())
+        callback.assert_not_awaited()
+        await wrapper(request, event, prepared=prepared)
+
+        callback.assert_awaited_once_with(event, request)
+        self.assertEqual(getattr(request, IMAGE_REF_MAP_ATTRIBUTE), prepared)
+        await pipeline.stop()
+
     async def test_provider_fallback_runs_before_images_are_relocated(self) -> None:
         request = SimpleNamespace(image_urls=["quote.png"], extra_user_content_parts=[])
         event = SimpleNamespace(selected=False)

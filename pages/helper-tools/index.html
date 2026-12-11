@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <title>辅助工具控制台</title>
-    <link rel="icon" type="image/svg+xml" href="./logo-mark.svg?v=2.6.0" />
-    <link rel="stylesheet" href="./style.css?v=2.6.0" />
+    <link rel="icon" type="image/svg+xml" href="./logo-mark.svg?v=2.7.0" />
+    <link rel="stylesheet" href="./style.css?v=2.7.0" />
   </head>
   <body data-theme="dark">
     <div class="app-shell">
@@ -126,6 +126,7 @@
           </div>
           <p class="config-note">密钥、Cookie 和上传文件只显示配置状态；留空保存不会覆盖已保存的敏感内容。保存后，大多数设置立即生效；调度、浏览器和部分缓存模块建议在 AstrBot 插件页重载一次。</p>
           <div id="config-modules" class="config-modules"></div>
+          <p id="config-empty" class="empty-state" hidden>没有符合当前条件的配置模块。</p>
         </section>
 
         <section id="tab-activity" class="tab-pane" aria-label="运行记录">
@@ -279,6 +280,6 @@
       </form>
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="./app.js?v=2.6.0"></script>
+    <script type="module" src="./app.js?v=2.7.0"></script>
   </body>
 </html>
