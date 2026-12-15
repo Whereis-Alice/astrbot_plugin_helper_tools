@@ -22,6 +22,31 @@ from astrbot.api import logger
 from PIL import Image as PILImage
 from PIL import UnidentifiedImageError
 
+from .anti_revoke_message import (
+    _IMAGE_SEGMENT_TYPES,
+    _cached_image_segments,
+    _component_to_segment,
+    _component_type_name,
+    _event_id,
+    _event_image_components,
+    _iter_image_segments,
+    _json_safe,
+    _merge_event_image_references,
+    _merge_image_segment_references,
+    _message_size,
+    _message_to_text,
+    _message_with_header,
+    _payload_value,
+    _segment_for_key,
+    _static_reply_text,
+    _text_segment,
+    extract_event_payload,
+    extract_message_payload,
+    is_group_message,
+    is_group_recall,
+    sanitize_recall_message,
+    unwrap_onebot_payload,
+)
 from .helper_utils import (
     cfg,
     clean_text,
@@ -42,7 +67,34 @@ from .onebot_compat import (
 )
 from .onebot_compat import get_msg as onebot_get_msg
 
-_IMAGE_SEGMENT_TYPES = {"image", "flash", "mface"}
+__all__ = [
+    "_IMAGE_SEGMENT_TYPES",
+    "AntiRevokeService",
+    "RevokeRecord",
+    "_cached_image_segments",
+    "_component_to_segment",
+    "_component_type_name",
+    "_event_id",
+    "_event_image_components",
+    "_iter_image_segments",
+    "_json_safe",
+    "_merge_event_image_references",
+    "_merge_image_segment_references",
+    "_message_size",
+    "_message_to_text",
+    "_message_with_header",
+    "_payload_value",
+    "_segment_for_key",
+    "_static_reply_text",
+    "_text_segment",
+    "extract_event_payload",
+    "extract_message_payload",
+    "is_group_message",
+    "is_group_recall",
+    "sanitize_recall_message",
+    "unwrap_onebot_payload",
+]
+
 _IMAGE_CACHE_MAX_BYTES = 12 * 1024 * 1024
 _IMAGE_CACHE_MAX_COUNT = 20
 _IMAGE_FETCH_TIMEOUT_SECONDS = 8
@@ -107,236 +159,6 @@ class _PreDeleteCaptureEvent:
         return []
 
 
-def unwrap_onebot_payload(value: Any) -> dict[str, Any]:
-    """Read direct OneBot payloads and common API response wrappers."""
-
-    if isinstance(value, Mapping):
-        payload = dict(value)
-    elif isinstance(value, str):
-        try:
-            parsed = json.loads(value)
-        except (TypeError, ValueError):
-            return {}
-        return unwrap_onebot_payload(parsed)
-    else:
-        return {}
-
-    for _ in range(3):
-        nested = payload.get("data")
-        if not isinstance(nested, Mapping):
-            nested = payload.get("result")
-        if not isinstance(nested, Mapping):
-            break
-        if any(
-            key in payload
-            for key in (
-                "post_type",
-                "message_type",
-                "notice_type",
-                "message_id",
-                "group_id",
-            )
-        ):
-            break
-        payload = dict(nested)
-    return payload
-
-
-def extract_event_payload(event: Any) -> dict[str, Any]:
-    """Extract a raw event from the variants used by AstrBot/OneBot adapters."""
-
-    message_obj = getattr(event, "message_obj", None)
-    candidates = (
-        getattr(message_obj, "raw_message", None),
-        getattr(event, "raw_message", None),
-        getattr(event, "raw_event", None),
-    )
-    for candidate in candidates:
-        payload = unwrap_onebot_payload(candidate)
-        if payload:
-            return payload
-    return {}
-
-
-def is_group_recall(payload: Mapping[str, Any]) -> bool:
-    return (
-        clean_text(payload.get("post_type")).casefold() == "notice"
-        and clean_text(payload.get("notice_type")).casefold() == "group_recall"
-    )
-
-
-def is_group_message(payload: Mapping[str, Any], event: Any) -> bool:
-    if clean_text(payload.get("post_type")).casefold() in {"notice", "request", "meta_event"}:
-        return False
-    message_type = clean_text(payload.get("message_type")).casefold()
-    if message_type in {"group", "group_message"}:
-        return True
-    if payload.get("group_id") is None:
-        return False
-    getter = getattr(event, "get_message_type", None)
-    event_type = clean_text(getter() if callable(getter) else "").casefold()
-    return not event_type or "group" in event_type
-
-
-def _json_safe(value: Any) -> Any:
-    if value is None or isinstance(value, (bool, int, float, str)):
-        return value
-    if isinstance(value, Mapping):
-        return {str(key): _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
-    return clean_text(value)
-
-
-def _event_id(payload: Mapping[str, Any], event: Any, key: str) -> str:
-    value = clean_text(payload.get(key))
-    if value:
-        return value
-    message_obj = getattr(event, "message_obj", None)
-    return clean_text(getattr(message_obj, key, ""))
-
-
-def _component_type_name(component: Any) -> str:
-    component_type = getattr(component, "type", None)
-    name = clean_text(getattr(component_type, "name", "")) or clean_text(component_type)
-    if not name:
-        name = component.__class__.__name__
-    return name.casefold()
-
-
-def _component_to_segment(component: Any) -> dict[str, Any] | None:
-    type_name = _component_type_name(component)
-    if type_name in {"plain", "text"}:
-        return {"type": "text", "data": {"text": clean_text(getattr(component, "text", ""))}}
-    if type_name == "at":
-        return {"type": "at", "data": {"qq": clean_text(getattr(component, "qq", ""))}}
-    if type_name == "face":
-        return {"type": "face", "data": {"id": clean_text(getattr(component, "id", ""))}}
-    if type_name in {"image", "flash"}:
-        data: dict[str, Any] = {}
-        for key in ("file", "url", "path"):
-            value = clean_text(getattr(component, key, ""))
-            if value:
-                data[key] = value
-        return {"type": type_name, "data": data}
-    if type_name in {"record", "video", "file", "json", "xml", "forward"}:
-        data: dict[str, Any] = {}
-        for key in ("file", "url", "name", "content"):
-            value = getattr(component, key, None)
-            if value not in (None, ""):
-                data[key] = _json_safe(value)
-        return {"type": type_name, "data": data}
-    return None
-
-
-def _event_image_components(event: Any) -> list[Any]:
-    getter = getattr(event, "get_messages", None)
-    try:
-        value = getter() if callable(getter) else []
-    except Exception:  # noqa: BLE001 - adapter events vary
-        value = []
-    if not isinstance(value, (list, tuple)):
-        message_obj = getattr(event, "message_obj", None)
-        candidate = getattr(message_obj, "message", None)
-        if isinstance(candidate, (list, tuple)):
-            value = candidate
-    if not isinstance(value, (list, tuple)):
-        for attribute in ("chain", "components"):
-            candidate = getattr(value, attribute, None)
-            if isinstance(candidate, (list, tuple)):
-                value = candidate
-                break
-        else:
-            value = []
-    return [component for component in value if _component_type_name(component) == "image"]
-
-
-def _merge_image_segment_references(
-    target: Mapping[str, Any],
-    source: Mapping[str, Any],
-    *,
-    replace_existing: bool = False,
-) -> dict[str, Any]:
-    merged = _json_safe(target)
-    if not isinstance(merged, dict):
-        merged = {}
-    target_data = merged.get("data")
-    merged_data = dict(target_data) if isinstance(target_data, Mapping) else {}
-    source_data = source.get("data")
-    if isinstance(source_data, Mapping):
-        for key in ("path", "file", "url"):
-            value = clean_text(source_data.get(key))
-            if value and (replace_existing or not clean_text(merged_data.get(key))):
-                merged_data[key] = value
-    merged["type"] = clean_text(merged.get("type"), "image")
-    merged["data"] = merged_data
-    return merged
-
-
-def _merge_event_image_references(message: Any, event: Any) -> Any:
-    components = _event_image_components(event)
-    component_segments = [
-        segment
-        for component in components
-        if (segment := _component_to_segment(component)) is not None
-    ]
-    if not component_segments:
-        return message
-    merged = _json_safe(message)
-    all_raw_images = _iter_image_segments(merged)
-    raw_images = [
-        (key, segment)
-        for key, segment in all_raw_images
-        if clean_text(segment.get("type")).casefold() == "image"
-    ]
-    if not raw_images:
-        # Image components cannot safely be paired with mface/flash segments.
-        # Keep their own references rather than copying a neighbouring picture.
-        if all_raw_images:
-            return merged
-        if isinstance(merged, list):
-            merged.extend(component_segments)
-            return merged
-        if isinstance(merged, Mapping):
-            return [merged, *component_segments]
-        text = clean_text(merged)
-        return [_text_segment(text), *component_segments] if text else component_segments
-    for (_key, raw_segment), component_segment in zip(
-        raw_images,
-        component_segments,
-        strict=False,
-    ):
-        replacement = _merge_image_segment_references(raw_segment, component_segment)
-        if isinstance(raw_segment, dict):
-            raw_segment.clear()
-            raw_segment.update(replacement)
-    return merged
-
-
-def extract_message_payload(payload: Mapping[str, Any], event: Any) -> Any:
-    message = payload.get("message")
-    if isinstance(message, (str, list, dict)):
-        return _json_safe(message)
-    getter = getattr(event, "get_messages", None)
-    components = getter() if callable(getter) else []
-    if not isinstance(components, (list, tuple)):
-        return ""
-    segments = [
-        segment
-        for component in components
-        if (segment := _component_to_segment(component)) is not None
-    ]
-    return segments
-
-
-def _payload_value(payload: Mapping[str, Any], *keys: str) -> str:
-    for key in keys:
-        value = clean_text(payload.get(key))
-        if value:
-            return value
-    return ""
-
-
 def _cache_filename(group_id: str, message_id: str) -> str:
     safe_group = re.sub(r"[^0-9A-Za-z_.-]", "_", group_id) or "unknown"
     safe_message = re.sub(r"[^0-9A-Za-z_.-]", "_", message_id) or "unknown"
@@ -351,34 +173,6 @@ def _media_file_prefix(group_id: str, message_id: str) -> str:
 def _media_filename(group_id: str, message_id: str, key: str, extension: str) -> str:
     safe_key = re.sub(r"[^0-9A-Za-z_.-]", "_", key) or "image"
     return f"{_media_file_prefix(group_id, message_id)}{safe_key}{extension}"
-
-
-def _iter_image_segments(message: Any) -> list[tuple[str, Mapping[str, Any]]]:
-    if isinstance(message, list):
-        return [
-            (str(index), segment)
-            for index, segment in enumerate(message)
-            if isinstance(segment, Mapping)
-            and clean_text(segment.get("type")).casefold() in _IMAGE_SEGMENT_TYPES
-        ]
-    if (
-        isinstance(message, Mapping)
-        and clean_text(message.get("type")).casefold() in _IMAGE_SEGMENT_TYPES
-    ):
-        return [("root", message)]
-    return []
-
-
-def _segment_for_key(message: Any, key: str) -> dict[str, Any] | None:
-    if key == "root":
-        return message if isinstance(message, dict) else None
-    if not isinstance(message, list) or not key.isdigit():
-        return None
-    index = int(key)
-    if index < 0 or index >= len(message):
-        return None
-    segment = message[index]
-    return segment if isinstance(segment, dict) else None
 
 
 def _decode_image_data_ref(value: str, max_bytes: int) -> bytes | None:
@@ -438,7 +232,9 @@ def _validated_image_extension(data: bytes) -> str:
         raise ValueError("anti-revoke media is not a supported image") from exc
     extension = _IMAGE_FORMAT_EXTENSIONS.get(format_name)
     if not extension:
-        raise ValueError(f"unsupported anti-revoke image format: {format_name or 'unknown'}")
+        raise ValueError(
+            f"unsupported anti-revoke image format: {format_name or 'unknown'}"
+        )
     return extension
 
 
@@ -470,7 +266,9 @@ def _safe_image_error(error: BaseException) -> str:
     text = re.sub(r"(?:base64://|data:image/)[^\s]+", "<embedded-image>", text)
     text = re.sub(r"https?://[^\s]+", "<http-image>", text)
     prefix = f"{error.__class__.__name__}:"
-    rendered = text if text.casefold().startswith(prefix.casefold()) else f"{prefix} {text}"
+    rendered = (
+        text if text.casefold().startswith(prefix.casefold()) else f"{prefix} {text}"
+    )
     return rendered[:320]
 
 
@@ -572,110 +370,24 @@ def _materialize_cached_images(
     return prepared, restored
 
 
-def _cached_image_segments(message: Any) -> list[dict[str, Any]]:
-    segments: list[dict[str, Any]] = []
-    for _key, segment in _iter_image_segments(message):
-        data = segment.get("data")
-        data_map = data if isinstance(data, Mapping) else {}
-        if clean_text(data_map.get("file")).startswith("base64://"):
-            segments.append(_json_safe(segment))
-    return segments
-
-
-def _message_size(message: Any) -> int:
-    return len(json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-
-
-def _message_to_text(message: Any) -> str:
-    if isinstance(message, str):
-        return re.sub(r"\[CQ:([a-z_]+)[^\]]*\]", lambda match: f"[{match.group(1)}]", message).strip()
-    if isinstance(message, list):
-        parts = [_message_to_text(item) for item in message]
-        return "".join(part for part in parts if part)
-    if not isinstance(message, Mapping):
-        return clean_text(message)
-    segment_type = clean_text(message.get("type")).casefold()
-    data = message.get("data")
-    if not isinstance(data, Mapping):
-        data = message
-    if segment_type in {"text", "plain"}:
-        return clean_text(data.get("text"))
-    labels = {
-        "image": "[图片]",
-        "flash": "[闪照]",
-        "mface": "[表情图片]",
-        "record": "[语音]",
-        "video": "[视频]",
-        "file": "[文件]",
-        "json": "[小程序]",
-        "xml": "[卡片]",
-        "forward": "[合并转发]",
-        "at": "[@用户]",
-        "face": "[表情]",
-    }
-    return labels.get(segment_type, f"[{segment_type or '未知消息'}]")
-
-
-def _text_segment(text: str) -> dict[str, Any]:
-    return {"type": "text", "data": {"text": text}}
-
-
-_STATIC_REPLY_LABEL = "\u3010\u5f15\u7528\u6d88\u606f\u3011"
-
-
-def _static_reply_text(segment: Mapping[str, Any]) -> str:
-    data = segment.get("data")
-    data_map = data if isinstance(data, Mapping) else {}
-    preview = clean_text(data_map.get("text"))
-    return f"{_STATIC_REPLY_LABEL} {preview}" if preview else _STATIC_REPLY_LABEL
-
-
-def sanitize_recall_message(message: Any) -> Any:
-    """Replace active reply segments so a recalled message cannot point to an expired ID."""
-
-    if isinstance(message, str):
-        return re.sub(r"\[CQ:reply(?:,[^\]]*)?\]", _STATIC_REPLY_LABEL, message)
-    if isinstance(message, list):
-        sanitized: list[Any] = []
-        for segment in message:
-            if isinstance(segment, Mapping) and clean_text(segment.get("type")).casefold() == "reply":
-                sanitized.append(_text_segment(_static_reply_text(segment)))
-            else:
-                sanitized.append(segment)
-        return sanitized
-    if isinstance(message, Mapping) and clean_text(message.get("type")).casefold() == "reply":
-        return _text_segment(_static_reply_text(message))
-    return message
-
-
-def _message_with_header(header: str, message: Any) -> Any:
-    """Prepend recall metadata while keeping the result as one QQ message."""
-
-    prefix = f"{header}\n\n"
-    if isinstance(message, str):
-        return f"{prefix}{message}" if message else header
-    if isinstance(message, list):
-        return [_text_segment(prefix), *message] if message else header
-    if isinstance(message, Mapping):
-        return [_text_segment(prefix), dict(message)]
-    text = clean_text(message)
-    return f"{prefix}{text}" if text else header
-
-
 class AntiRevokeService:
     """Cache and restore QQ group messages without depending on old event fields."""
 
     def __init__(self, config: Any, data_dir: str | Path) -> None:
         self.config = config
         self.cache_dir = Path(data_dir) / "anti_revoke" / "cache"
-        self.forward_targets_path = Path(data_dir) / "anti_revoke" / "forward_targets.json"
+        self.forward_targets_path = (
+            Path(data_dir) / "anti_revoke" / "forward_targets.json"
+        )
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._records: OrderedDict[str, RevokeRecord] = OrderedDict()
         self._cleanup_task: asyncio.Task[None] | None = None
         self._forward_targets = self._load_forward_targets()
         self._delete_interceptors: dict[int, _DeleteInterceptor] = {}
         self._pre_delete_capture_tasks: dict[str, asyncio.Task[None]] = {}
-        self._image_locks: WeakValueDictionary[str, _ImageCaptureLock] = WeakValueDictionary()
+        self._image_locks: WeakValueDictionary[str, _ImageCaptureLock] = (
+            WeakValueDictionary()
+        )
 
     def enabled(self) -> bool:
         return read_bool(cfg(self.config, "anti_revoke", "enabled", False), False)
@@ -737,6 +449,17 @@ class AntiRevokeService:
             True,
         )
 
+    def attach_bot(self, bot: Any) -> None:
+        """Install pre-delete capture as soon as a OneBot platform is available.
+
+        The event handler also attaches lazily, but platform startup should call
+        this method so a bot message deleted before the first group event can be
+        captured through ``get_msg``.
+        """
+
+        if self.enabled():
+            self._install_delete_interceptor(bot)
+
     def _install_delete_interceptor(self, bot: Any) -> None:
         """Save messages before plugins call OneBot's delete_msg API.
 
@@ -773,7 +496,9 @@ class AntiRevokeService:
 
         original_call_action = getattr(bot, "call_action", None)
         if callable(original_call_action):
-            call_action_wrapper = self._make_call_action_wrapper(bot, original_call_action)
+            call_action_wrapper = self._make_call_action_wrapper(
+                bot, original_call_action
+            )
             try:
                 bot.call_action = call_action_wrapper
             except (AttributeError, TypeError):
@@ -786,7 +511,9 @@ class AntiRevokeService:
         api = getattr(bot, "api", None)
         original_api_call_action = getattr(api, "call_action", None)
         if api is not None and api is not bot and callable(original_api_call_action):
-            api_call_action_wrapper = self._make_call_action_wrapper(bot, original_api_call_action)
+            api_call_action_wrapper = self._make_call_action_wrapper(
+                bot, original_api_call_action
+            )
             try:
                 api.call_action = api_call_action_wrapper
             except (AttributeError, TypeError):
@@ -854,7 +581,9 @@ class AntiRevokeService:
                 return
             sender = looked_up.get("sender")
             sender_map = sender if isinstance(sender, Mapping) else {}
-            sender_id = _payload_value(looked_up, "user_id", "sender_id") or _payload_value(
+            sender_id = _payload_value(
+                looked_up, "user_id", "sender_id"
+            ) or _payload_value(
                 sender_map,
                 "user_id",
             )
@@ -868,7 +597,8 @@ class AntiRevokeService:
                     group_id=group_id,
                     message_id=message_id,
                     sender_id=sender_id,
-                    sender_name=_payload_value(sender_map, "card", "nickname") or sender_id,
+                    sender_name=_payload_value(sender_map, "card", "nickname")
+                    or sender_id,
                     timestamp=read_int(looked_up.get("time"), int(time.time())),
                     message=_json_safe(message),
                     cached_at=time.time(),
@@ -990,7 +720,9 @@ class AntiRevokeService:
                 try:
                     response = await call_onebot_variants(
                         bot,
-                        tuple(variant for variant in variants if variant.action == action),
+                        tuple(
+                            variant for variant in variants if variant.action == action
+                        ),
                         op_key=f"file:anti_revoke:{action}",
                         timeout=1.5,
                         deadline=deadline,
@@ -1060,7 +792,9 @@ class AntiRevokeService:
         detail = "; ".join(errors[-4:]) or "image has no downloadable reference"
         raise ValueError(detail)
 
-    async def _lookup_onebot_message(self, event: Any, message_id: str) -> dict[str, Any]:
+    async def _lookup_onebot_message(
+        self, event: Any, message_id: str
+    ) -> dict[str, Any]:
         bot = getattr(event, "bot", None)
         if bot is None or not message_id:
             return {}
@@ -1114,7 +848,10 @@ class AntiRevokeService:
         async with lock:
             supplied = record
             existing = lock.record
-            if existing is None or time.time() - existing.cached_at > self.cache_expiration_seconds():
+            if (
+                existing is None
+                or time.time() - existing.cached_at > self.cache_expiration_seconds()
+            ):
                 existing = await self._load_record(record.group_id, record.message_id)
             if existing is not None and existing is not record:
                 # Pre-delete capture and a delayed/duplicate message event can
@@ -1128,8 +865,12 @@ class AntiRevokeService:
                     for (_key, target), (_incoming_key, source) in zip(
                         existing_segments, incoming_segments, strict=False
                     ):
-                        if isinstance(target, dict) and target.get("type") == source.get("type"):
-                            replacement = _merge_image_segment_references(target, source)
+                        if isinstance(target, dict) and target.get(
+                            "type"
+                        ) == source.get("type"):
+                            replacement = _merge_image_segment_references(
+                                target, source
+                            )
                             target.clear()
                             target.update(replacement)
                 record = existing
@@ -1193,7 +934,9 @@ class AntiRevokeService:
                 component=component,
                 resolve_onebot=resolve_onebot,
             )
-            filename = _media_filename(record.group_id, record.message_id, key, extension)
+            filename = _media_filename(
+                record.group_id, record.message_id, key, extension
+            )
             path = self.cache_dir / filename
             await asyncio.to_thread(_write_bytes_atomic, path, data)
             return key, filename
@@ -1224,7 +967,9 @@ class AntiRevokeService:
                     failed.append((key, segment))
                     continue
                 cached_key, filename = result
-                old_path = self._cached_image_path(record.image_cache_files.get(cached_key))
+                old_path = self._cached_image_path(
+                    record.image_cache_files.get(cached_key)
+                )
                 if old_path is not None and old_path.name != filename:
                     old_path.unlink(missing_ok=True)
                 record.image_cache_files[cached_key] = filename
@@ -1244,12 +989,16 @@ class AntiRevokeService:
                 if isinstance(fresh_message, (list, dict))
                 else []
             )
-            segment_positions = {key: index for index, (key, _segment) in enumerate(segments)}
+            segment_positions = {
+                key: index for index, (key, _segment) in enumerate(segments)
+            }
             retry_entries: list[tuple[str, Mapping[str, Any]]] = []
             for key, segment in failed:
                 position = segment_positions.get(key)
                 if position is None or position >= len(fresh_segments):
-                    error_history.setdefault(key, []).append("get_msg returned no matching image")
+                    error_history.setdefault(key, []).append(
+                        "get_msg returned no matching image"
+                    )
                     retry_entries.append((key, segment))
                     continue
                 fresh_segment = fresh_segments[position][1]
@@ -1278,7 +1027,8 @@ class AntiRevokeService:
         cached_count = sum(
             1
             for key, _segment in segments
-            if (path := self._cached_image_path(record.image_cache_files.get(key))) is not None
+            if (path := self._cached_image_path(record.image_cache_files.get(key)))
+            is not None
             and path.is_file()
         )
         if failed or cached_count < len(segments):
@@ -1343,7 +1093,9 @@ class AntiRevokeService:
             return
         payload = extract_event_payload(event)
         if not payload:
-            logger.debug("[HelperTools/AntiRevoke] ignored event without raw OneBot payload")
+            logger.debug(
+                "[HelperTools/AntiRevoke] ignored event without raw OneBot payload"
+            )
             return
         if is_group_recall(payload) or is_group_message(payload, event):
             self._install_delete_interceptor(getattr(event, "bot", None))
@@ -1362,12 +1114,13 @@ class AntiRevokeService:
         sender_id = _payload_value(payload, "user_id", "sender_id") or clean_text(
             sender_map.get("user_id")
         )
-        if (
-            not group_id
-            or not message_id
-            or not self._is_monitored(group_id)
-            or sender_id in self.ignore_senders()
-        ):
+        if not group_id or not message_id:
+            logger.debug(
+                "[HelperTools/AntiRevoke] skipped message capture with incomplete identifiers keys=%s",
+                sorted(payload.keys()),
+            )
+            return
+        if not self._is_monitored(group_id) or sender_id in self.ignore_senders():
             return
         message = _merge_event_image_references(
             extract_message_payload(payload, event),
@@ -1392,7 +1145,9 @@ class AntiRevokeService:
         )
         # Store first: a bot can send and delete an image before its download
         # finishes, but the recall handler can still find the text/segments.
-        await self._cache_record_images(event, record, phase="capture", store_record=True)
+        await self._cache_record_images(
+            event, record, phase="capture", store_record=True
+        )
 
     async def _handle_recall(self, event: Any, payload: Mapping[str, Any]) -> None:
         group_id = _payload_value(payload, "group_id")
@@ -1434,7 +1189,10 @@ class AntiRevokeService:
             return
         bot = getattr(event, "bot", None)
         if bot is None:
-            logger.warning("[HelperTools/AntiRevoke] recall has no OneBot bot handle group=%s", group_id)
+            logger.warning(
+                "[HelperTools/AntiRevoke] recall has no OneBot bot handle group=%s",
+                group_id,
+            )
             return
         await self._cache_record_images(event, record, phase="recall")
         group_name, sender_name, operator_name = await self._resolve_names(
@@ -1530,7 +1288,10 @@ class AntiRevokeService:
             return None
         try:
             data = json.loads(await asyncio.to_thread(path.read_text, encoding="utf-8"))
-            if time.time() - float(data.get("cached_at", 0)) > self.cache_expiration_seconds():
+            if (
+                time.time() - float(data.get("cached_at", 0))
+                > self.cache_expiration_seconds()
+            ):
                 self._delete_record_cache(group_id, message_id)
                 return None
             cached_images = data.get("image_cache_files")
@@ -1554,7 +1315,9 @@ class AntiRevokeService:
                 image_cache_files=image_cache_files,
             )
         except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
-            logger.debug("[HelperTools/AntiRevoke] invalid cache file %s: %r", path, exc)
+            logger.debug(
+                "[HelperTools/AntiRevoke] invalid cache file %s: %r", path, exc
+            )
             return None
         if record.group_id != group_id or record.message_id != message_id:
             return None
@@ -1615,7 +1378,11 @@ class AntiRevokeService:
         try:
             _write_bytes_atomic(path, json_dumps(payload).encode("utf-8"))
         except OSError as exc:
-            logger.warning("[HelperTools/AntiRevoke] write cache failed path=%s error=%r", path, exc)
+            logger.warning(
+                "[HelperTools/AntiRevoke] write cache failed path=%s error=%r",
+                path,
+                exc,
+            )
 
     def _evict_memory_records(self) -> None:
         while len(self._records) > self.max_cached_messages():
@@ -1717,13 +1484,20 @@ class AntiRevokeService:
         if not values:
             self._forward_targets.pop(group_id, None)
         self._save_forward_targets()
-        return f"已取消群 {group_id} 的撤回转发目标。" if not target else f"已取消撤回转发目标：群 {group_id} -> {target}。"
+        return (
+            f"已取消群 {group_id} 的撤回转发目标。"
+            if not target
+            else f"已取消撤回转发目标：群 {group_id} -> {target}。"
+        )
 
     def list_forward_targets(self) -> str:
         if not self._forward_targets:
             return "当前没有按群单独设置撤回转发目标。"
         lines = ["按群设置的撤回转发目标："]
-        lines.extend(f"群 {group_id} -> {', '.join(values)}" for group_id, values in self._forward_targets.items())
+        lines.extend(
+            f"群 {group_id} -> {', '.join(values)}"
+            for group_id, values in self._forward_targets.items()
+        )
         return "\n".join(lines)
 
     def _load_forward_targets(self) -> dict[str, list[str]]:
@@ -1746,7 +1520,9 @@ class AntiRevokeService:
             temporary.write_text(json_dumps(self._forward_targets), encoding="utf-8")
             temporary.replace(self.forward_targets_path)
         except OSError as exc:
-            logger.warning("[HelperTools/AntiRevoke] save forward targets failed: %r", exc)
+            logger.warning(
+                "[HelperTools/AntiRevoke] save forward targets failed: %r", exc
+            )
 
     async def _resolve_names(
         self,
@@ -1773,7 +1549,10 @@ class AntiRevokeService:
                 retcode,
                 detail,
             )
-        for user_id, fallback in ((sender_id, sender_name), (operator_id, operator_name)):
+        for user_id, fallback in (
+            (sender_id, sender_name),
+            (operator_id, operator_name),
+        ):
             if not user_id:
                 continue
             try:
@@ -1788,7 +1567,11 @@ class AntiRevokeService:
                         )
                     )
                 )
-                name = clean_text(info.get("card")) or clean_text(info.get("nickname")) or fallback
+                name = (
+                    clean_text(info.get("card"))
+                    or clean_text(info.get("nickname"))
+                    or fallback
+                )
             except Exception as exc:  # noqa: BLE001 - name lookup is best effort
                 retcode, detail = onebot_error_info(exc)
                 logger.debug(
@@ -1844,7 +1627,9 @@ class AntiRevokeService:
         params = {"user_id" if target_type == "private" else "group_id": int(target_id)}
         include_header = self.include_recall_header()
         include_original = self.send_original_message()
-        expected_images = len(_iter_image_segments(record.message)) if include_original else 0
+        expected_images = (
+            len(_iter_image_segments(record.message)) if include_original else 0
+        )
         try:
             if include_header and include_original:
                 message = _message_with_header(header, original_message)
@@ -1878,11 +1663,18 @@ class AntiRevokeService:
                 expected_images,
             )
         except Exception as exc:  # noqa: BLE001 - OneBot adapters vary by message type
-            fallback = _message_to_text(sanitize_recall_message(record.message)) or "[原消息没有可转换的文字内容]"
-            cached_images = _cached_image_segments(original_message) if include_original else []
+            fallback = (
+                _message_to_text(sanitize_recall_message(record.message))
+                or "[原消息没有可转换的文字内容]"
+            )
+            cached_images = (
+                _cached_image_segments(original_message) if include_original else []
+            )
             media_fallback_exc: BaseException | None = None
             if cached_images:
-                fallback_text = f"原消息部分内容无法原样重发，已恢复图片。\n文字内容：{fallback}"
+                fallback_text = (
+                    f"原消息部分内容无法原样重发，已恢复图片。\n文字内容：{fallback}"
+                )
                 if include_header:
                     fallback_text = f"{header}\n{fallback_text}"
                 media_fallback = [_text_segment(fallback_text), *cached_images]
@@ -1940,7 +1732,9 @@ class AntiRevokeService:
                 )
 
     @staticmethod
-    async def _call_send(bot: Any, action: str, params: dict[str, Any], message: Any) -> None:
+    async def _call_send(
+        bot: Any, action: str, params: dict[str, Any], message: Any
+    ) -> None:
         try:
             result = await call_onebot(bot, action, message=message, **params)
         except Exception as exc:  # 各实现抛出的异常类型不一致

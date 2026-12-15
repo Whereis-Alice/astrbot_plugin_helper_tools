@@ -484,7 +484,7 @@ class RegisteredCommandRoutingTests(unittest.TestCase):
         self.assertTrue(
             self.handlers, "main must register commands in AstrBot's real registry"
         )
-        self.assertEqual(len(self.handlers), 25)
+        self.assertEqual(len(self.handlers), 24)
 
     def handler(self, name):
         return next(item for item in self.handlers if item.handler_name == name)

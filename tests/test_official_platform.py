@@ -40,7 +40,6 @@ from astrbot_plugin_helper_tools.platform_support import is_bot_mention
 from astrbot_plugin_helper_tools.poke_service import PokeService
 from astrbot_plugin_helper_tools.qq_features import QQService, require_onebot
 from astrbot_plugin_helper_tools.reply_media_guard import ReplyMediaGuard
-from astrbot_plugin_helper_tools.rollpig_service import RollPigService
 from astrbot_plugin_helper_tools.wake_service import WakeService
 from astrbot_plugin_helper_tools.wallpaper_service import ImageRef, WallpaperService
 
@@ -135,16 +134,6 @@ class OfficialRoutingTests(unittest.IsolatedAsyncioTestCase):
             addressed_command_text(make_event(group="", text="风景"), []), "风景"
         )
 
-    async def test_rollpig_ignores_synthetic_at_and_all(self):
-        event = make_event(
-            chain=[
-                Comp.At(qq="qq_official"),
-                Comp.At(qq="all"),
-                Comp.At(qq="OTHER_openid"),
-            ]
-        )
-        service = RollPigService({}, Path("."))
-        self.assertEqual(service._mention_ids(event), ["OTHER_openid"])
 
 
 class OfficialIdentityTests(unittest.IsolatedAsyncioTestCase):

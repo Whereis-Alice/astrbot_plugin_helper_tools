@@ -23,9 +23,9 @@ def _metadata_version() -> str:
 
 
 def _changelog_version() -> str:
-    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    match = re.search(r"^##\s*\[v?([^\]]+)\]", text, re.MULTILINE)
-    assert match is not None, "CHANGELOG.md 缺少版本小节"
+    text = (ROOT / "changelog.md").read_text(encoding="utf-8")
+    match = re.search(r"^##\s*\[([^\]]+)\]", text, re.MULTILINE)
+    assert match is not None, "changelog.md 缺少更新小节"
     return match.group(1)
 
 
@@ -33,8 +33,8 @@ class PluginVersionConsistencyTests(unittest.TestCase):
     def test_main_matches_metadata(self) -> None:
         self.assertEqual(_main_version(), _metadata_version())
 
-    def test_changelog_head_matches_metadata(self) -> None:
-        self.assertEqual(_changelog_version(), _metadata_version())
+    def test_changelog_has_unreleased_section(self) -> None:
+        self.assertEqual(_changelog_version().removeprefix("v"), _metadata_version())
 
     def test_version_looks_like_semver(self) -> None:
         self.assertRegex(_metadata_version(), r"^\d+\.\d+\.\d+$")
@@ -74,23 +74,15 @@ class PluginCardIconTests(unittest.TestCase):
     def test_root_logo_svg_is_the_png_source(self) -> None:
         markup = (ROOT / "logo.svg").read_text(encoding="utf-8")
         self.assertIn('viewBox="0 0 512 512"', markup)
-        self.assertIn('mask="url(#hta-cut)"', markup)
+        self.assertIn('href="logo.png?v=', markup)
 
-    def test_card_icon_geometry_matches_dashboard_logo(self) -> None:
-        """卡片图标与控制台图标必须同几何，避免改了一处另一处悄悄跑偏。"""
+    def test_card_icon_and_dashboard_use_the_same_generated_asset(self) -> None:
+        """卡片和控制台图标共用生图资产，避免视觉不一致。"""
         tile = (ROOT / "logo.svg").read_text(encoding="utf-8")
         mark = (WEBUI_ROOT / "logo-mark.svg").read_text(encoding="utf-8")
-
-        shapes = re.findall(r'<(?:circle|path)\s[^>]*?(?:d|cx)="[^"]+"[^>]*/>', mark)
-        self.assertGreaterEqual(len(shapes), 5, "未能从 logo-mark.svg 解析出图形")
-
-        for shape in shapes:
-            geometry = re.search(r'\sd="([^"]+)"', shape)
-            if geometry is None:
-                continue
-            if geometry.group(1).startswith("M0 0h48v48"):
-                continue  # 承载渐变的整幅底板，瓦片里换成了 512 尺寸
-            self.assertIn(geometry.group(1), tile, "卡片图标与控制台图标几何不一致")
+        self.assertIn('href="logo.png?v=', tile)
+        self.assertIn('href="logo.png?v=', mark)
+        self.assertEqual((ROOT / "logo.png").read_bytes(), (WEBUI_ROOT / "logo.png").read_bytes())
 
 
 if __name__ == "__main__":

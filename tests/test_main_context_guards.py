@@ -69,9 +69,33 @@ class MainContextGuardTests(unittest.IsolatedAsyncioTestCase):
         async def start() -> None:
             calls.append("platform-ready")
 
-        plugin = SimpleNamespace(reply_media_capture=SimpleNamespace(start=start))
+        plugin = SimpleNamespace(
+            reply_media_capture=SimpleNamespace(start=start),
+            _attach_anti_revoke_bots=lambda: calls.append("anti-revoke-ready"),
+        )
         await HelperToolsPlugin.reply_media_platform_loaded_handler(plugin)
-        self.assertEqual(calls, ["platform-ready"])
+        self.assertEqual(calls, ["anti-revoke-ready", "platform-ready"])
+
+    def test_startup_attaches_only_onebot_delete_interceptors(self) -> None:
+        attached = []
+        bot = object()
+        platforms = [
+            SimpleNamespace(meta=lambda: SimpleNamespace(name="aiocqhttp"), bot=bot),
+            SimpleNamespace(meta=lambda: SimpleNamespace(name="qq_official"), bot=object()),
+        ]
+        plugin = SimpleNamespace(
+            enabled=lambda: True,
+            anti_revoke=SimpleNamespace(
+                enabled=lambda: True, attach_bot=attached.append
+            ),
+            context=SimpleNamespace(
+                platform_manager=SimpleNamespace(platform_insts=platforms)
+            ),
+        )
+
+        HelperToolsPlugin._attach_anti_revoke_bots(plugin)
+
+        self.assertEqual(attached, [bot])
 
     async def test_reply_provenance_does_not_bypass_wake_block(self) -> None:
         guard = ReplyMediaGuard({})

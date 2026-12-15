@@ -21,9 +21,7 @@ from astrbot_plugin_helper_tools.onebot_compat import (
     reset_compat_caches,
 )
 
-TINY_PNG_BASE64 = (
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-)
+TINY_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
 
 class FakeActionFailed(Exception):
@@ -62,7 +60,9 @@ class FakeBot:
     ) -> dict[str, object]:
         return {"group_id": group_id, "user_id": user_id, "card": f"用户{user_id}"}
 
-    async def send_group_msg(self, *, group_id: int, message: object) -> dict[str, object]:
+    async def send_group_msg(
+        self, *, group_id: int, message: object
+    ) -> dict[str, object]:
         self.sent.append(("group", {"group_id": group_id, "message": message}))
         return {"status": "ok", "retcode": 0}
 
@@ -103,7 +103,9 @@ class RejectFirstSendBot(FakeBot):
         super().__init__()
         self.send_attempts = 0
 
-    async def send_group_msg(self, *, group_id: int, message: object) -> dict[str, object]:
+    async def send_group_msg(
+        self, *, group_id: int, message: object
+    ) -> dict[str, object]:
         self.send_attempts += 1
         if self.send_attempts == 1:
             return {"status": "failed", "retcode": 100}
@@ -311,7 +313,10 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             sanitized,
             [
-                {"type": "text", "data": {"text": "\u3010\u5f15\u7528\u6d88\u606f\u3011"}},
+                {
+                    "type": "text",
+                    "data": {"text": "\u3010\u5f15\u7528\u6d88\u606f\u3011"},
+                },
                 {"type": "text", "data": {"text": "hello"}},
             ],
         )
@@ -338,6 +343,33 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(payload["notice_type"], "group_recall")
         self.assertTrue(is_group_recall(payload))
+
+    def test_merges_partial_raw_message_with_full_event_and_preserves_album(
+        self,
+    ) -> None:
+        segments = [
+            {"type": "text", "data": {"text": "两张图："}},
+            {"type": "image", "data": {"file": "first-image"}},
+            {"type": "image", "data": {"file": "second-image"}},
+        ]
+        event = SimpleNamespace(
+            message_obj=SimpleNamespace(
+                raw_message={"post_type": "message", "message": segments}
+            ),
+            raw_event={
+                "post_type": "message",
+                "message_type": "group",
+                "group_id": 123,
+                "message_id": 456,
+                "user_id": 789,
+            },
+        )
+
+        payload = extract_event_payload(event)
+
+        self.assertEqual(payload["group_id"], 123)
+        self.assertEqual(payload["message_id"], 456)
+        self.assertEqual(payload["message"], segments)
 
     async def test_caches_and_restores_original_onebot_message(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -385,7 +417,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("撤回消息", str(sent_message[0]))
             self.assertEqual(sent_message[1:], original["message"])
 
-    async def test_pre_delete_hook_caches_bot_message_before_qqadmin_style_recall(self) -> None:
+    async def test_pre_delete_hook_caches_bot_message_before_qqadmin_style_recall(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = PreDeleteCaptureBot()
             service = AntiRevokeService(
@@ -441,6 +475,33 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(restored[2]["type"], "image")
             self.assertTrue(restored[2]["data"]["file"].startswith("base64://"))
 
+    async def test_platform_attach_captures_bot_delete_before_first_group_event(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            bot = PreDeleteCaptureBot()
+            service = AntiRevokeService(
+                {
+                    "anti_revoke": {
+                        "enabled": True,
+                        "target_groups": ["999"],
+                    }
+                },
+                Path(temp_dir),
+            )
+
+            service.attach_bot(bot)
+            installed_delete = bot.delete_msg
+            service.attach_bot(bot)
+            self.assertIs(bot.delete_msg, installed_delete)
+            await bot.delete_msg(message_id=456)
+
+            self.assertEqual(bot.deleted, [456])
+            record = service._records["123:456"]
+            self.assertEqual(record.sender_name, "机器人")
+            self.assertEqual(set(record.image_cache_files), {"1"})
+            await service.stop()
+
     async def test_recalled_reply_does_not_send_expired_quote_reference(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = FakeBot()
@@ -485,11 +546,16 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             assert isinstance(sent_message, list)
             self.assertEqual(
                 sent_message[1],
-                {"type": "text", "data": {"text": "\u3010\u5f15\u7528\u6d88\u606f\u3011"}},
+                {
+                    "type": "text",
+                    "data": {"text": "\u3010\u5f15\u7528\u6d88\u606f\u3011"},
+                },
             )
             self.assertEqual(sent_message[2], {"type": "face", "data": {"id": "128"}})
 
-    async def test_recalled_image_uses_snapshot_after_original_reference_expires(self) -> None:
+    async def test_recalled_image_uses_snapshot_after_original_reference_expires(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = FakeBot()
             service = AntiRevokeService(
@@ -549,7 +615,72 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
                 base64.b64decode(TINY_PNG_BASE64),
             )
 
-    async def test_astrbot_image_component_supplies_snapshot_when_raw_file_is_opaque(self) -> None:
+    async def test_mixed_text_album_restores_every_image_in_original_order(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            bot = FakeBot()
+            service = AntiRevokeService(
+                {
+                    "anti_revoke": {
+                        "enabled": True,
+                        "target_groups": ["999"],
+                    }
+                },
+                Path(temp_dir),
+            )
+            original = {
+                "post_type": "message",
+                "message_type": "group",
+                "group_id": 123,
+                "message_id": 456,
+                "user_id": 789,
+                "message": [
+                    {"type": "text", "data": {"text": "图文说明"}},
+                    {"type": "image", "data": {"file": f"base64://{TINY_PNG_BASE64}"}},
+                    {"type": "image", "data": {"file": f"base64://{TINY_PNG_BASE64}"}},
+                ],
+            }
+
+            await service.handle_event(FakeEvent(original, bot))
+            record = service._records["123:456"]
+            self.assertEqual(set(record.image_cache_files), {"1", "2"})
+            record.message[1]["data"]["file"] = "expired-first-image"
+            record.message[2]["data"]["file"] = "expired-second-image"
+
+            await service.handle_event(
+                FakeEvent(
+                    {
+                        "post_type": "notice",
+                        "notice_type": "group_recall",
+                        "group_id": 123,
+                        "message_id": 456,
+                        "user_id": 789,
+                        "operator_id": 789,
+                    },
+                    bot,
+                )
+            )
+
+            restored = bot.sent[0][1]["message"]
+            self.assertIsInstance(restored, list)
+            assert isinstance(restored, list)
+            self.assertEqual(restored[1], original["message"][0])
+            image_segments = [
+                segment for segment in restored if segment.get("type") == "image"
+            ]
+            self.assertEqual(len(image_segments), 2)
+            for segment in image_segments:
+                data = segment["data"]["file"]
+                self.assertTrue(data.startswith("base64://"))
+                self.assertEqual(
+                    base64.b64decode(data.removeprefix("base64://")),
+                    base64.b64decode(TINY_PNG_BASE64),
+                )
+
+    async def test_astrbot_image_component_supplies_snapshot_when_raw_file_is_opaque(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = FakeBot()
             service = AntiRevokeService(
@@ -570,9 +701,13 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
 
             record = service._records["123:456"]
             self.assertEqual(set(record.image_cache_files), {"0"})
-            self.assertTrue((service.cache_dir / record.image_cache_files["0"]).is_file())
+            self.assertTrue(
+                (service.cache_dir / record.image_cache_files["0"]).is_file()
+            )
 
-    async def test_astrbot_image_component_is_added_when_raw_payload_has_no_image(self) -> None:
+    async def test_astrbot_image_component_is_added_when_raw_payload_has_no_image(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = FakeBot()
             service = AntiRevokeService(
@@ -596,7 +731,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(record.message[1]["type"], "image")
             self.assertEqual(set(record.image_cache_files), {"1"})
 
-    async def test_get_msg_refreshes_image_reference_after_initial_failure(self) -> None:
+    async def test_get_msg_refreshes_image_reference_after_initial_failure(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = FreshMessageBot()
             service = AntiRevokeService(
@@ -652,19 +789,29 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             ):
                 await service._read_image_reference("https://gchat.qpic.cn/example")
 
-            self.assertEqual(fetch.await_args.kwargs["headers"]["Referer"], "https://qzone.qq.com/")
+            self.assertEqual(
+                fetch.await_args.kwargs["headers"]["Referer"], "https://qzone.qq.com/"
+            )
 
     def test_http_url_resolvability_guard(self) -> None:
         self.assertTrue(
-            _http_url_is_resolvable("https://gchat.qpic.cn/download?appid=1&rkey=CAMS&spec=0")
+            _http_url_is_resolvable(
+                "https://gchat.qpic.cn/download?appid=1&rkey=CAMS&spec=0"
+            )
         )
-        self.assertTrue(_http_url_is_resolvable("https://multimedia.nt.qq.com.cn/download?x=1"))
+        self.assertTrue(
+            _http_url_is_resolvable("https://multimedia.nt.qq.com.cn/download?x=1")
+        )
         # Query string glued onto the host after the path was dropped.
         self.assertFalse(
-            _http_url_is_resolvable("https://gchat.qpic.cn&rkey=CAMSQBo1jSunfsr5&spec=0")
+            _http_url_is_resolvable(
+                "https://gchat.qpic.cn&rkey=CAMSQBo1jSunfsr5&spec=0"
+            )
         )
         # DNS label past the 63-octet limit can never resolve.
-        self.assertFalse(_http_url_is_resolvable("https://" + "a" * 64 + ".example.com/"))
+        self.assertFalse(
+            _http_url_is_resolvable("https://" + "a" * 64 + ".example.com/")
+        )
         self.assertFalse(_http_url_is_resolvable("https:///no-host"))
 
     async def test_malformed_image_url_is_skipped_before_download(self) -> None:
@@ -674,7 +821,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             broken = "https://gchat.qpic.cn&rkey=CAMSQBo1jSunfsr5&spec=0"
 
             with (
-                patch("astrbot_plugin_helper_tools.anti_revoke_service.fetch_bytes", fetch),
+                patch(
+                    "astrbot_plugin_helper_tools.anti_revoke_service.fetch_bytes", fetch
+                ),
                 self.assertRaises(ValueError) as caught,
             ):
                 await service._read_image_reference(broken)
@@ -704,9 +853,13 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
                 await service.handle_event(FakeEvent(original, bot))
 
             formats = [clean_call.args[0] for clean_call in warning.call_args_list]
-            self.assertTrue(any("image snapshot incomplete" in value for value in formats))
+            self.assertTrue(
+                any("image snapshot incomplete" in value for value in formats)
+            )
 
-    async def test_failed_full_restore_keeps_cached_image_in_single_message(self) -> None:
+    async def test_failed_full_restore_keeps_cached_image_in_single_message(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = RejectFirstSendBot()
             service = AntiRevokeService(
@@ -754,9 +907,13 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(sent_message, list)
             assert isinstance(sent_message, list)
             self.assertIn("已恢复图片", sent_message[0]["data"]["text"])
-            self.assertEqual(len([item for item in sent_message if item["type"] == "image"]), 1)
+            self.assertEqual(
+                len([item for item in sent_message if item["type"] == "image"]), 1
+            )
 
-    async def test_custom_target_commands_are_persisted_and_override_defaults(self) -> None:
+    async def test_custom_target_commands_are_persisted_and_override_defaults(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             service = AntiRevokeService(
                 {"anti_revoke": {"target_groups": ["999"]}},
@@ -805,7 +962,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(bot.sent, [])
 
-    async def test_llonebot_get_image_shape_is_resolved_through_compat_layer(self) -> None:
+    async def test_llonebot_get_image_shape_is_resolved_through_compat_layer(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = LLOneBotImageBot()
             service = AntiRevokeService(
@@ -818,9 +977,7 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
                 "group_id": 123,
                 "message_id": 456,
                 "user_id": 789,
-                "message": [
-                    {"type": "image", "data": {"file": "opaque-llonebot-id"}}
-                ],
+                "message": [{"type": "image", "data": {"file": "opaque-llonebot-id"}}],
             }
             image_bytes = base64.b64decode(TINY_PNG_BASE64)
             fetch = AsyncMock(return_value=(image_bytes, "image/png"))
@@ -842,7 +999,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             )
             record = service._records["123:456"]
             self.assertEqual(set(record.image_cache_files), {"0"})
-            self.assertTrue((service.cache_dir / record.image_cache_files["0"]).is_file())
+            self.assertTrue(
+                (service.cache_dir / record.image_cache_files["0"]).is_file()
+            )
 
     async def test_unsupported_actions_fall_back_to_group_file_url(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -857,9 +1016,7 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
                 "group_id": 123,
                 "message_id": 456,
                 "user_id": 789,
-                "message": [
-                    {"type": "image", "data": {"file": "group-opaque-id"}}
-                ],
+                "message": [{"type": "image", "data": {"file": "group-opaque-id"}}],
             }
             image_bytes = base64.b64decode(TINY_PNG_BASE64)
             fetch = AsyncMock(return_value=(image_bytes, "image/png"))
@@ -880,7 +1037,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             record = service._records["123:456"]
             self.assertEqual(set(record.image_cache_files), {"0"})
 
-    async def test_expired_message_lookup_degrades_without_user_visible_error(self) -> None:
+    async def test_expired_message_lookup_degrades_without_user_visible_error(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = ExpiredCacheBot()
             service = AntiRevokeService(
@@ -963,7 +1122,9 @@ class AntiRevokeServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(record.sender_name, "机器人")
             self.assertEqual(set(record.image_cache_files), {"1"})
 
-    async def test_delete_msg_interception_covers_call_action_only_adapter(self) -> None:
+    async def test_delete_msg_interception_covers_call_action_only_adapter(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             bot = CallActionOnlyBot()
             service = AntiRevokeService(
@@ -1092,7 +1253,9 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         message = params["message"]
         self.assertIsInstance(message, list)
         assert isinstance(message, list)
-        self.assertEqual(message[1], {"type": "text", "data": {"text": "久后撤回的图片"}})
+        self.assertEqual(
+            message[1], {"type": "text", "data": {"text": "久后撤回的图片"}}
+        )
         self.assertEqual(len(message), 3)
         self.assertEqual(message[2]["type"], "image")
         restored_ref = message[2]["data"]["file"]
@@ -1104,9 +1267,13 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.fetch.assert_not_awaited()
         self.assertEqual(self.bot.get_msg_calls, 0)
 
-    async def test_memory_eviction_preserves_disk_image_for_delayed_recall(self) -> None:
+    async def test_memory_eviction_preserves_disk_image_for_delayed_recall(
+        self,
+    ) -> None:
         # The production configuration clamps this limit to at least 100.
-        self.enterContext(patch.object(self.service, "max_cached_messages", return_value=1))
+        self.enterContext(
+            patch.object(self.service, "max_cached_messages", return_value=1)
+        )
         original_paths = await self._cache_image()
         self.now.return_value += 1
         newer_paths = await self._cache_image(457)
@@ -1131,7 +1298,9 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_unmonitored_group_does_not_download_or_write_cache(self) -> None:
-        with patch.object(self.service, "_write_record", wraps=self.service._write_record) as write:
+        with patch.object(
+            self.service, "_write_record", wraps=self.service._write_record
+        ) as write:
             await self.service.handle_event(self._image_event(group_id=321))
 
         self.fetch.assert_not_awaited()
@@ -1141,7 +1310,9 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.get_msg_calls, 0)
 
     async def test_unmonitored_group_does_not_displace_monitored_message(self) -> None:
-        self.enterContext(patch.object(self.service, "max_cached_messages", return_value=1))
+        self.enterContext(
+            patch.object(self.service, "max_cached_messages", return_value=1)
+        )
         paths = await self._cache_image()
         snapshots = {path: path.read_bytes() for path in paths}
         self.fetch.reset_mock()
@@ -1153,7 +1324,9 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({path: path.read_bytes() for path in paths}, snapshots)
         self.fetch.assert_not_awaited()
 
-    async def test_restart_within_ttl_restores_image_without_original_reference(self) -> None:
+    async def test_restart_within_ttl_restores_image_without_original_reference(
+        self,
+    ) -> None:
         cached_at = self.now.return_value
         paths = await self._cache_image()
         await self.service.stop()
@@ -1173,7 +1346,9 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(restarted._records["123:456"].cached_at, cached_at)
         self.assertTrue(all(path.is_file() for path in paths))
 
-    async def test_memory_ttl_cleanup_removes_json_and_image_but_keeps_fresh_record(self) -> None:
+    async def test_memory_ttl_cleanup_removes_json_and_image_but_keeps_fresh_record(
+        self,
+    ) -> None:
         cached_at = self.now.return_value
         expired_paths = await self._cache_image()
         self.now.return_value += 150
