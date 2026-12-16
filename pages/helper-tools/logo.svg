@@ -1,7 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 64" width="224" height="64" role="img" aria-label="辅助工具合集">
-  <image href="logo.png?v=2.8.1" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet"/>
-  <g fill="#12364f" font-family="Segoe UI, Microsoft YaHei, sans-serif">
-    <text x="78" y="31" font-size="21" font-weight="700">辅助工具</text>
-    <text x="79" y="48" font-size="9" font-weight="600" letter-spacing="2.2">HELPER TOOLS</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 64" width="224" height="64" role="img" aria-label="AstrBot 辅助工具合集">
+  <defs>
+    <linearGradient id="ht-w-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1026"/>
+      <stop offset="100%" stop-color="#1E143B"/>
+    </linearGradient>
+    <linearGradient id="ht-w-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="ht-w-a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="ht-w-b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(4 4)">
+    <rect width="56" height="56" rx="14" fill="url(#ht-w-bg)" stroke="url(#ht-w-ring)" stroke-width="2"/>
+    <rect x="10" y="10" width="15" height="15" rx="4" fill="url(#ht-w-a)"/>
+    <rect x="31" y="10" width="15" height="15" rx="4" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+    <rect x="10" y="31" width="15" height="15" rx="4" fill="#1E293B" stroke="#A855F7" stroke-width="1.5"/>
+    <rect x="31" y="31" width="15" height="15" rx="4" fill="url(#ht-w-b)"/>
+    <circle cx="28" cy="28" r="6.5" fill="#0B1026" stroke="url(#ht-w-ring)" stroke-width="1.8"/>
+    <path d="M28 23.5 C28.6 26.5 29.5 27.4 32.5 28 C29.5 28.6 28.6 29.5 28 32.5 C27.4 29.5 26.5 28.6 23.5 28 C26.5 27.4 27.4 26.5 28 23.5 Z" fill="#FFFFFF"/>
   </g>
+
+  <text x="72" y="29" fill="#F8FAFC" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" letter-spacing="0.4">HELPER TOOLS</text>
+  <text x="72" y="47" fill="#94A3B8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="500">AstrBot 辅助工具合集</text>
 </svg>

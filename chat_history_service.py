@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -194,10 +195,12 @@ class ChatHistoryRepository:
     def __init__(self, data_dir: Path) -> None:
         data_dir.mkdir(parents=True, exist_ok=True)
         self.path = data_dir / "chat_history.sqlite3"
-        self._conn = sqlite3.connect(self.path)
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(self.path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
+        self._conn.execute("PRAGMA busy_timeout=5000")
         self._init_schema()
 
     def _init_schema(self) -> None:
@@ -230,41 +233,42 @@ class ChatHistoryRepository:
         if not rows:
             return 0
         now = int(time.time())
-        before = self._conn.total_changes
-        self._conn.executemany(
-            """
-            INSERT INTO history_messages (
-                scope_key, group_id, message_id, message_seq, timestamp,
-                sender_id, sender_name, content, search_text, is_bot, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(scope_key, message_id) DO UPDATE SET
-                message_seq=COALESCE(excluded.message_seq, history_messages.message_seq),
-                timestamp=excluded.timestamp,
-                sender_id=excluded.sender_id,
-                sender_name=excluded.sender_name,
-                content=excluded.content,
-                search_text=excluded.search_text,
-                is_bot=excluded.is_bot
-            """,
-            [
-                (
-                    item.scope_key,
-                    item.group_id,
-                    item.message_id,
-                    item.message_seq,
-                    item.timestamp,
-                    item.sender_id,
-                    item.sender_name,
-                    item.content,
-                    _search_text(item),
-                    int(item.is_bot),
-                    now,
-                )
-                for item in rows
-            ],
-        )
-        self._conn.commit()
-        return self._conn.total_changes - before
+        with self._lock:
+            before = self._conn.total_changes
+            self._conn.executemany(
+                """
+                INSERT INTO history_messages (
+                    scope_key, group_id, message_id, message_seq, timestamp,
+                    sender_id, sender_name, content, search_text, is_bot, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(scope_key, message_id) DO UPDATE SET
+                    message_seq=COALESCE(excluded.message_seq, history_messages.message_seq),
+                    timestamp=excluded.timestamp,
+                    sender_id=excluded.sender_id,
+                    sender_name=excluded.sender_name,
+                    content=excluded.content,
+                    search_text=excluded.search_text,
+                    is_bot=excluded.is_bot
+                """,
+                [
+                    (
+                        item.scope_key,
+                        item.group_id,
+                        item.message_id,
+                        item.message_seq,
+                        item.timestamp,
+                        item.sender_id,
+                        item.sender_name,
+                        item.content,
+                        _search_text(item),
+                        int(item.is_bot),
+                        now,
+                    )
+                    for item in rows
+                ],
+            )
+            self._conn.commit()
+            return self._conn.total_changes - before
 
     def query_messages(
         self,
@@ -284,52 +288,56 @@ class ChatHistoryRepository:
             keywords=keywords,
             sender_ids=sender_ids,
         )
-        count_row = self._conn.execute(
-            f"SELECT COUNT(1) AS count FROM history_messages WHERE {where}",
-            params,
-        ).fetchone()
-        rows = self._conn.execute(
-            "SELECT scope_key, group_id, message_id, message_seq, timestamp, "
-            "sender_id, sender_name, content, is_bot "
-            f"FROM history_messages WHERE {where} "
-            "ORDER BY timestamp DESC, rowid DESC LIMIT ? OFFSET ?",
-            (*params, limit, offset),
-        ).fetchall()
+        with self._lock:
+            count_row = self._conn.execute(
+                f"SELECT COUNT(1) AS count FROM history_messages WHERE {where}",
+                params,
+            ).fetchone()
+            rows = self._conn.execute(
+                "SELECT scope_key, group_id, message_id, message_seq, timestamp, "
+                "sender_id, sender_name, content, is_bot "
+                f"FROM history_messages WHERE {where} "
+                "ORDER BY timestamp DESC, rowid DESC LIMIT ? OFFSET ?",
+                (*params, limit, offset),
+            ).fetchall()
         messages = [self._row_to_message(row) for row in reversed(rows)]
         return messages, int(count_row["count"] if count_row else 0)
 
     def oldest_timestamp(self, scope: HistoryScope) -> int | None:
-        row = self._conn.execute(
-            "SELECT MIN(timestamp) AS value FROM history_messages WHERE scope_key = ?",
-            (scope.key,),
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT MIN(timestamp) AS value FROM history_messages WHERE scope_key = ?",
+                (scope.key,),
+            ).fetchone()
         value = row["value"] if row else None
         return int(value) if value is not None else None
 
     def prune(self, scope: HistoryScope, *, retention_days: int, max_messages: int) -> None:
         cutoff = int(time.time()) - retention_days * 86_400
-        self._conn.execute(
-            "DELETE FROM history_messages WHERE scope_key = ? AND timestamp < ?",
-            (scope.key, cutoff),
-        )
-        count_row = self._conn.execute(
-            "SELECT COUNT(1) AS count FROM history_messages WHERE scope_key = ?",
-            (scope.key,),
-        ).fetchone()
-        count = int(count_row["count"] if count_row else 0)
-        overflow = count - max_messages
-        if overflow > 0:
+        with self._lock:
             self._conn.execute(
-                "DELETE FROM history_messages WHERE rowid IN ("
-                "SELECT rowid FROM history_messages WHERE scope_key = ? "
-                "ORDER BY timestamp ASC, rowid ASC LIMIT ?"
-                ")",
-                (scope.key, overflow),
+                "DELETE FROM history_messages WHERE scope_key = ? AND timestamp < ?",
+                (scope.key, cutoff),
             )
-        self._conn.commit()
+            count_row = self._conn.execute(
+                "SELECT COUNT(1) AS count FROM history_messages WHERE scope_key = ?",
+                (scope.key,),
+            ).fetchone()
+            count = int(count_row["count"] if count_row else 0)
+            overflow = count - max_messages
+            if overflow > 0:
+                self._conn.execute(
+                    "DELETE FROM history_messages WHERE rowid IN ("
+                    "SELECT rowid FROM history_messages WHERE scope_key = ? "
+                    "ORDER BY timestamp ASC, rowid ASC LIMIT ?"
+                    ")",
+                    (scope.key, overflow),
+                )
+            self._conn.commit()
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     @staticmethod
     def _where_clause(
@@ -508,8 +516,8 @@ class ChatHistoryService:
         message = self._message_from_event(event, scope, settings.max_message_chars)
         if message is None:
             return
-        self.repository.upsert_messages([message])
-        self._prune_when_due(scope, settings)
+        await asyncio.to_thread(self.repository.upsert_messages, [message])
+        await self._prune_when_due(scope, settings)
 
     async def search(
         self,
@@ -548,7 +556,8 @@ class ChatHistoryService:
             settings,
             target_start=query_start,
         )
-        messages, total_count = self.repository.query_messages(
+        messages, total_count = await asyncio.to_thread(
+            self.repository.query_messages,
             scope=scope,
             start=query_start,
             end=query_end,
@@ -557,7 +566,7 @@ class ChatHistoryService:
             limit=result_limit,
             offset=result_offset,
         )
-        self._prune_when_due(scope, settings)
+        await self._prune_when_due(scope, settings)
         return ChatHistorySearchResult(
             scope=scope,
             query_start=query_start,
@@ -583,10 +592,15 @@ class ChatHistoryService:
         messages = list(result.messages)
         offset = len(messages)
         while messages and offset < min(result.total_count, maximum):
-            page, _ = self.repository.query_messages(
-                scope=result.scope, start=result.query_start, end=result.query_end,
-                keywords=self._normalize_keywords(query), sender_ids=(),
-                limit=min(settings.max_result_messages, maximum - offset), offset=offset,
+            page, _ = await asyncio.to_thread(
+                self.repository.query_messages,
+                scope=result.scope,
+                start=result.query_start,
+                end=result.query_end,
+                keywords=self._normalize_keywords(query),
+                sender_ids=(),
+                limit=min(settings.max_result_messages, maximum - offset),
+                offset=offset,
             )
             if not page:
                 break
@@ -633,7 +647,7 @@ class ChatHistoryService:
         *,
         target_start: int,
     ) -> BackfillStatus:
-        cached_oldest = self.repository.oldest_timestamp(scope)
+        cached_oldest = await asyncio.to_thread(self.repository.oldest_timestamp, scope)
         if cached_oldest is not None and cached_oldest <= target_start:
             return BackfillStatus(
                 stop_reason="本地缓存含查询起点之前的记录，期间完整性未核验",
@@ -677,7 +691,9 @@ class ChatHistoryService:
                 if (record := self._message_from_onebot(raw, scope, settings.max_message_chars))
                 is not None
             ]
-            inserted_count += self.repository.upsert_messages(records)
+            inserted_count += await asyncio.to_thread(
+                self.repository.upsert_messages, records
+            )
             timestamps = [record.timestamp for record in records]
             if timestamps:
                 page_oldest = min(timestamps)
@@ -955,11 +971,14 @@ class ChatHistoryService:
                 break
         return tuple(result)
 
-    def _prune_when_due(self, scope: HistoryScope, settings: ChatHistorySettings) -> None:
+    async def _prune_when_due(
+        self, scope: HistoryScope, settings: ChatHistorySettings
+    ) -> None:
         now = time.monotonic()
         if self._last_prune_at.get(scope.key, 0.0) + 300 > now:
             return
-        self.repository.prune(
+        await asyncio.to_thread(
+            self.repository.prune,
             scope,
             retention_days=settings.retention_days,
             max_messages=settings.max_messages_per_group,

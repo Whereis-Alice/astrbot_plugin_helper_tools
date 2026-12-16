@@ -9,9 +9,9 @@ WEBUI_ROOT = ROOT / "pages" / "helper-tools"
 
 
 def _main_version() -> str:
-    text = (ROOT / "main.py").read_text(encoding="utf-8")
+    text = (ROOT / "tool_definitions.py").read_text(encoding="utf-8")
     match = re.search(r'^PLUGIN_VERSION\s*=\s*"([^"]+)"', text, re.MULTILINE)
-    assert match is not None, "main.py 缺少 PLUGIN_VERSION 定义"
+    assert match is not None, "tool_definitions.py 缺少 PLUGIN_VERSION 定义"
     return match.group(1)
 
 
@@ -71,18 +71,18 @@ class PluginCardIconTests(unittest.TestCase):
         self.assertEqual(width, height, "卡片会按正方形裁切，非正方形会被裁掉边缘")
         self.assertGreaterEqual(width, 128, "位图过小，在 64px 的两倍屏下会发虚")
 
-    def test_root_logo_svg_is_the_png_source(self) -> None:
+    def test_root_logo_svg_is_pure_vector_source(self) -> None:
         markup = (ROOT / "logo.svg").read_text(encoding="utf-8")
         self.assertIn('viewBox="0 0 512 512"', markup)
-        self.assertIn('href="logo.png?v=', markup)
+        self.assertNotIn("<image", markup)
 
     def test_card_icon_and_dashboard_use_the_same_generated_asset(self) -> None:
-        """卡片和控制台图标共用生图资产，避免视觉不一致。"""
+        """卡片和控制台图标共用同一套矢量与位图资产，避免视觉不一致。"""
         tile = (ROOT / "logo.svg").read_text(encoding="utf-8")
         mark = (WEBUI_ROOT / "logo-mark.svg").read_text(encoding="utf-8")
-        self.assertIn('href="logo.png?v=', tile)
-        self.assertIn('href="logo.png?v=', mark)
+        self.assertEqual(tile, mark)
         self.assertEqual((ROOT / "logo.png").read_bytes(), (WEBUI_ROOT / "logo.png").read_bytes())
+        self.assertLess((ROOT / "logo.png").stat().st_size, 150 * 1024)
 
 
 if __name__ == "__main__":

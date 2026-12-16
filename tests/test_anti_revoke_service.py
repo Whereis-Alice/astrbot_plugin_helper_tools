@@ -1392,6 +1392,36 @@ class AntiRevokePersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(fresh_record)
         self.assertEqual(list(restarted._records), ["123:457"])
 
+    async def test_duplicate_recall_notice_is_ignored(self) -> None:
+        await self._cache_image()
+        self.bot.sent.clear()
+
+        await self.service.handle_event(self._recall_event())
+        await self.service.handle_event(self._recall_event())
+
+        self.assertEqual(len(self.bot.sent), 1)
+
+    async def test_self_recall_resolves_member_name_once(self) -> None:
+        calls: list[tuple[str, dict[str, Any]]] = []
+
+        class CountingBot:
+            async def call_action(self, action: str, **params: Any) -> dict[str, Any]:
+                calls.append((action, params))
+                if action == "get_group_info":
+                    return {"group_name": "测试群"}
+                if action == "get_group_member_info":
+                    return {"card": "群名片"}
+                return {}
+
+        group_name, sender_name, operator_name = await self.service._resolve_names(
+            CountingBot(), "123", "42", "42"
+        )
+        self.assertEqual(group_name, "测试群")
+        self.assertEqual(sender_name, "群名片")
+        self.assertEqual(operator_name, "群名片")
+        member_calls = [item for item in calls if item[0] == "get_group_member_info"]
+        self.assertEqual(len(member_calls), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

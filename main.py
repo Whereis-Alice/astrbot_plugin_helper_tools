@@ -92,22 +92,12 @@ from .web_browser_service import (
 )
 from .webui_service import HelperToolsDashboard
 
-PLUGIN_ID = "astrbot_plugin_helper_tools"
-PLUGIN_VERSION = "2.8.1"
-
-ToolResult = str | CallToolResult
-_POKE_SYNTHETIC_CONTEXT_MARKER = "[戳一戳插件内部命令]"
-_TEMPORARY_TOOL_RESULT_MARKERS = (
-    EMPTY_WAKE_PROMPT_MARKER,
-    WEB_BROWSER_RESULT_MARKER,
-    TWITTER_CONTEXT_PREFIX,
-    CHAT_HISTORY_TOOL_RESULT_MARKER,
-    AUTO_RECALL_MARKER,
-    *TWITTER_TOOL_IMAGE_MARKERS,
-)
-
-
 from .tool_definitions import (
+    PLUGIN_ID,
+    PLUGIN_VERSION,
+    ToolResult,
+    _POKE_SYNTHETIC_CONTEXT_MARKER,
+    _TEMPORARY_TOOL_RESULT_MARKERS,
     _append_reply_media_marker,
     _friendly_onebot_error,
     _guarded_text,
@@ -407,6 +397,16 @@ class HelperToolsPlugin(Star):
             if bool(getattr(tool, "active", True)) != active:
                 tool.active = active
                 updated.append(name)
+        if affected_modules is None or "general" in affected_modules:
+            sync_names = getattr(self, "_sync_onebot_platform_names", None)
+            if callable(sync_names):
+                sync_names()
+        if affected_modules is None or bool(
+            affected_modules & {"general", "anti_revoke"}
+        ):
+            attach_anti_revoke = getattr(self, "_attach_anti_revoke_bots", None)
+            if callable(attach_anti_revoke):
+                attach_anti_revoke()
         return updated
 
     async def send_chat_history_card(

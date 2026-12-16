@@ -382,6 +382,7 @@ class AntiRevokeService:
         )
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._records: OrderedDict[str, RevokeRecord] = OrderedDict()
+        self._recent_recalls: OrderedDict[str, float] = OrderedDict()
         self._cleanup_task: asyncio.Task[None] | None = None
         self._forward_targets = self._load_forward_targets()
         self._delete_interceptors: dict[int, _DeleteInterceptor] = {}
@@ -1061,10 +1062,22 @@ class AntiRevokeService:
         return changed or message_changed
 
     async def start(self) -> None:
-        if not self.enabled() or self._cleanup_task is not None:
+        if not self.enabled():
+            return
+        if self._cleanup_task is None or self._cleanup_task.done():
+            self._cleanup_task = asyncio.create_task(self._cleanup_loop())
+        await asyncio.to_thread(self._cleanup_disk)
+
+    def _ensure_cleanup_task(self) -> None:
+        if not self.enabled():
+            return
+        if self._cleanup_task is not None and not self._cleanup_task.done():
+            return
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
             return
         self._cleanup_task = asyncio.create_task(self._cleanup_loop())
-        await asyncio.to_thread(self._cleanup_disk)
 
     async def stop(self) -> None:
         task = self._cleanup_task
@@ -1084,10 +1097,12 @@ class AntiRevokeService:
             await asyncio.gather(*capture_tasks, return_exceptions=True)
         self._restore_delete_interceptors()
         self._records.clear()
+        self._recent_recalls.clear()
 
     async def handle_event(self, event: Any) -> None:
         if not self.enabled():
             return
+        self._ensure_cleanup_task()
         payload = extract_event_payload(event)
         if not payload:
             logger.debug(
@@ -1146,12 +1161,35 @@ class AntiRevokeService:
             event, record, phase="capture", store_record=True
         )
 
+    def _claim_recall_once(self, group_id: str, message_id: str) -> bool:
+        """Deduplicate duplicate group_recall notices for the same message."""
+
+        now = time.monotonic()
+        cutoff = now - 60.0
+        while self._recent_recalls:
+            oldest_key, oldest_at = next(iter(self._recent_recalls.items()))
+            if oldest_at >= cutoff and len(self._recent_recalls) <= 1000:
+                break
+            self._recent_recalls.pop(oldest_key, None)
+        key = self._record_key(group_id, message_id)
+        if key in self._recent_recalls:
+            return False
+        self._recent_recalls[key] = now
+        return True
+
     async def _handle_recall(self, event: Any, payload: Mapping[str, Any]) -> None:
         group_id = _payload_value(payload, "group_id")
         message_id = _payload_value(payload, "message_id")
         operator_id = _payload_value(payload, "operator_id")
         sender_id = _payload_value(payload, "user_id", "sender_id")
         if not group_id or not message_id or not self._is_monitored(group_id):
+            return
+        if not self._claim_recall_once(group_id, message_id):
+            logger.debug(
+                "[HelperTools/AntiRevoke] ignored duplicate recall group=%s message=%s",
+                group_id,
+                message_id,
+            )
             return
         if operator_id in self.ignore_operators():
             logger.info(
@@ -1289,7 +1327,7 @@ class AntiRevokeService:
                 time.time() - float(data.get("cached_at", 0))
                 > self.cache_expiration_seconds()
             ):
-                self._delete_record_cache(group_id, message_id)
+                await asyncio.to_thread(self._delete_record_cache, group_id, message_id)
                 return None
             cached_images = data.get("image_cache_files")
             image_cache_files = (
@@ -1390,17 +1428,34 @@ class AntiRevokeService:
     async def _cleanup_loop(self) -> None:
         while True:
             await asyncio.sleep(min(max(self.cache_expiration_seconds() // 2, 10), 300))
-            self._remove_expired_memory()
-            await asyncio.to_thread(self._cleanup_disk)
+            try:
+                expired = self._pop_expired_memory()
+                await asyncio.to_thread(self._cleanup_disk, expired)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - keep background cleanup alive
+                logger.warning(
+                    "[HelperTools/AntiRevoke] periodic cleanup failed: %r", exc
+                )
 
-    def _remove_expired_memory(self) -> None:
+    def _pop_expired_memory(self) -> list[tuple[str, str]]:
         now = time.time()
+        expired: list[tuple[str, str]] = []
         for key, record in list(self._records.items()):
             if now - record.cached_at > self.cache_expiration_seconds():
                 self._records.pop(key, None)
-                self._delete_record_cache(record.group_id, record.message_id)
+                expired.append((record.group_id, record.message_id))
+        return expired
 
-    def _cleanup_disk(self) -> None:
+    def _remove_expired_memory(self) -> None:
+        for group_id, message_id in self._pop_expired_memory():
+            self._delete_record_cache(group_id, message_id)
+
+    def _cleanup_disk(
+        self, expired_records: list[tuple[str, str]] | None = None
+    ) -> None:
+        for group_id, message_id in expired_records or ():
+            self._delete_record_cache(group_id, message_id)
         cutoff = time.time() - self.cache_expiration_seconds()
         for path in self.cache_dir.glob("cache_*.json"):
             try:
@@ -1513,9 +1568,10 @@ class AntiRevokeService:
     def _save_forward_targets(self) -> None:
         try:
             self.forward_targets_path.parent.mkdir(parents=True, exist_ok=True)
-            temporary = self.forward_targets_path.with_suffix(".tmp")
-            temporary.write_text(json_dumps(self._forward_targets), encoding="utf-8")
-            temporary.replace(self.forward_targets_path)
+            _write_bytes_atomic(
+                self.forward_targets_path,
+                json_dumps(self._forward_targets).encode("utf-8"),
+            )
         except OSError as exc:
             logger.warning(
                 "[HelperTools/AntiRevoke] save forward targets failed: %r", exc
@@ -1531,40 +1587,48 @@ class AntiRevokeService:
         group_name = group_id
         sender_name = sender_id or "未知用户"
         operator_name = operator_id or ""
-        try:
-            info = unwrap_onebot_payload(
-                unwrap_payload(
-                    await call_onebot(bot, "get_group_info", group_id=int(group_id))
+        name_timeout = 3.0
+
+        async def fetch_group_name() -> str:
+            try:
+                info = unwrap_onebot_payload(
+                    unwrap_payload(
+                        await asyncio.wait_for(
+                            call_onebot(bot, "get_group_info", group_id=int(group_id)),
+                            timeout=name_timeout,
+                        )
+                    )
                 )
-            )
-            group_name = clean_text(info.get("group_name"), group_name)
-        except Exception as exc:  # noqa: BLE001 - name lookup is best effort
-            retcode, detail = onebot_error_info(exc)
-            logger.debug(
-                "[HelperTools/AntiRevoke] group name lookup failed group=%s retcode=%s error=%s",
-                group_id,
-                retcode,
-                detail,
-            )
-        for user_id, fallback in (
-            (sender_id, sender_name),
-            (operator_id, operator_name),
-        ):
+                return clean_text(info.get("group_name"), group_name)
+            except Exception as exc:  # noqa: BLE001 - name lookup is best effort
+                retcode, detail = onebot_error_info(exc)
+                logger.debug(
+                    "[HelperTools/AntiRevoke] group name lookup failed group=%s retcode=%s error=%s",
+                    group_id,
+                    retcode,
+                    detail,
+                )
+                return group_name
+
+        async def fetch_member_name(user_id: str, fallback: str) -> str:
             if not user_id:
-                continue
+                return fallback
             try:
                 # LLOneBot 查不到成员时直接抛异常，这里保持"取不到就用兜底名"。
                 info = unwrap_onebot_payload(
                     unwrap_payload(
-                        await call_onebot(
-                            bot,
-                            "get_group_member_info",
-                            group_id=int(group_id),
-                            user_id=int(user_id),
+                        await asyncio.wait_for(
+                            call_onebot(
+                                bot,
+                                "get_group_member_info",
+                                group_id=int(group_id),
+                                user_id=int(user_id),
+                            ),
+                            timeout=name_timeout,
                         )
                     )
                 )
-                name = (
+                return (
                     clean_text(info.get("card"))
                     or clean_text(info.get("nickname"))
                     or fallback
@@ -1579,11 +1643,22 @@ class AntiRevokeService:
                     retcode,
                     detail,
                 )
-                name = fallback
-            if user_id == sender_id:
-                sender_name = name
-            if user_id == operator_id:
-                operator_name = name
+                return fallback
+
+        # Deduplicate when sender recalled their own message (the common case).
+        if operator_id and operator_id != sender_id:
+            group_name, sender_name, operator_name = await asyncio.gather(
+                fetch_group_name(),
+                fetch_member_name(sender_id, sender_name),
+                fetch_member_name(operator_id, operator_name),
+            )
+        else:
+            group_name, sender_name = await asyncio.gather(
+                fetch_group_name(),
+                fetch_member_name(sender_id, sender_name),
+            )
+            if operator_id and operator_id == sender_id:
+                operator_name = sender_name
         return group_name, sender_name, operator_name
 
     def _build_header(

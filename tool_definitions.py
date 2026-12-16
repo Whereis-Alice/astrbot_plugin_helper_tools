@@ -24,7 +24,7 @@ from .wake_service import EMPTY_WAKE_PROMPT_MARKER
 from .web_browser_service import WEB_BROWSER_RESULT_MARKER, WebPageResult
 
 PLUGIN_ID = "astrbot_plugin_helper_tools"
-PLUGIN_VERSION = "2.8.0"
+PLUGIN_VERSION = "2.8.2"
 
 ToolResult = str | CallToolResult
 _POKE_SYNTHETIC_CONTEXT_MARKER = "[戳一戳插件内部命令]"
