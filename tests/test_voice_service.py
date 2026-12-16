@@ -14,33 +14,33 @@ class VoiceServiceTests(unittest.IsolatedAsyncioTestCase):
     def _service(self, root: Path, config: dict | None = None) -> VoiceService:
         return VoiceService(config or {"voice": {}}, root)
 
-    async def test_primary_source_success_does_not_call_fallback(self) -> None:
+    async def test_tangdouz_primary_success_does_not_call_elaina(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             service = self._service(Path(temp_dir))
             expected = Path(temp_dir) / "primary.mp3"
             service.local_voice_files = list  # type: ignore[method-assign]
-            service._download_elaina = AsyncMock(return_value=expected)  # type: ignore[method-assign]
-            service._download_tangdouz = AsyncMock()  # type: ignore[method-assign]
+            service._download_tangdouz = AsyncMock(return_value=expected)  # type: ignore[method-assign]
+            service._download_elaina = AsyncMock()  # type: ignore[method-assign]
 
             result = await service.download_voice()
 
             self.assertEqual(result, expected)
-            service._download_elaina.assert_awaited_once()
-            service._download_tangdouz.assert_not_awaited()
+            service._download_tangdouz.assert_awaited_once()
+            service._download_elaina.assert_not_awaited()
 
-    async def test_primary_failure_uses_tangdouz_fallback(self) -> None:
+    async def test_tangdouz_failure_uses_elaina_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             service = self._service(Path(temp_dir))
             expected = Path(temp_dir) / "fallback.mp3"
             service.local_voice_files = list  # type: ignore[method-assign]
-            service._download_elaina = AsyncMock(side_effect=OSError("Elaina unavailable"))  # type: ignore[method-assign]
-            service._download_tangdouz = AsyncMock(return_value=expected)  # type: ignore[method-assign]
+            service._download_tangdouz = AsyncMock(side_effect=OSError("Tangdouz unavailable"))  # type: ignore[method-assign]
+            service._download_elaina = AsyncMock(return_value=expected)  # type: ignore[method-assign]
 
             result = await service.download_voice()
 
             self.assertEqual(result, expected)
-            service._download_elaina.assert_awaited_once()
             service._download_tangdouz.assert_awaited_once()
+            service._download_elaina.assert_awaited_once()
 
     async def test_tangdouz_link_is_downloaded_and_detected_by_content(self) -> None:
         response = b"http://file.tangdouz.com/hjmsong/example.amr"
@@ -104,10 +104,10 @@ class VoiceServiceTests(unittest.IsolatedAsyncioTestCase):
             service = self._service(Path(temp_dir))
             local = Path(temp_dir) / "local.mp3"
             service.local_voice_files = lambda: [local]  # type: ignore[method-assign]
-            service._download_elaina = AsyncMock(return_value=Path(temp_dir) / "primary.mp3")  # type: ignore[method-assign]
-            service._download_tangdouz = AsyncMock()  # type: ignore[method-assign]
+            service._download_tangdouz = AsyncMock(return_value=Path(temp_dir) / "primary.mp3")  # type: ignore[method-assign]
+            service._download_elaina = AsyncMock()  # type: ignore[method-assign]
             self.assertNotEqual(await service.download_voice(), local)
-            service._download_tangdouz.assert_not_awaited()
+            service._download_elaina.assert_not_awaited()
 
     async def test_both_providers_failing_uses_local_library(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

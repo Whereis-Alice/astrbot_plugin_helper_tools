@@ -2631,7 +2631,7 @@
   "voice": {
     "type": "object",
     "description": "媒体与趣味 · 随机语音",
-    "hint": "默认 Elaina 哈基米语音优先、糖豆子音乐回退，无需 API Key；还可配置本地素材及自定义备用源。",
+    "hint": "默认糖豆子哈基米音乐优先，失败时回退 Elaina；无需 API Key。还可配置本地素材和自定义备用源。",
     "ui_category": "媒体与趣味",
     "collapsed": true,
     "items": {
@@ -2654,7 +2654,7 @@
         "type": "string",
         "description": "备用语音 API URL",
         "default": "",
-        "hint": "Elaina、糖豆子和本地语音库均不可用时才尝试此地址，需直接返回音频字节；留空即可使用内置双接口。"
+        "hint": "糖豆子、Elaina 和本地语音库均不可用时才尝试此地址，需直接返回音频字节；留空即可使用内置双接口。"
       },
       "library_dir": {
         "type": "string",

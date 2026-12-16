@@ -32,8 +32,8 @@
 
 开启「随机语音」模块和命令后，发送 `/随机语音` 或 `/voice_meme` 即可，无需 API Key。语音来源按以下顺序尝试，前一个失败才使用下一个：
 
-1. [Elaina 哈基米语音](https://i.elaina.vin/api/%E5%93%88%E5%9F%BA%E7%B1%B3)：直接返回音频。
-2. [糖豆子哈基米音乐](https://api.tangdouz.com/zzz/hjm.php)：返回音频链接，由插件继续下载。[接口文档](https://api.tangdouz.com/api/%E9%9A%8F%E6%9C%BA%E5%93%88%E5%9F%BA%E7%B1%B3%E9%9F%B3%E4%B9%90.html)
+1. [糖豆子哈基米音乐](https://api.tangdouz.com/zzz/hjm.php)：优先使用。接口返回音频链接，由插件继续下载。[接口文档](https://api.tangdouz.com/api/%E9%9A%8F%E6%9C%BA%E5%93%88%E5%9F%BA%E7%B1%B3%E9%9F%B3%E4%B9%90.html)
+2. [Elaina 哈基米语音](https://i.elaina.vin/api/%E5%93%88%E5%9F%BA%E7%B1%B3)：糖豆子不可用时回退到此直接音频接口。
 3. 本地语音库：两家服务均不可用时随机选取自己的素材。
 4. `voice.api_url`：可选的自定义备用地址，需要直接返回音频字节。
 

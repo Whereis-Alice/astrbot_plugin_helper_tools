@@ -93,7 +93,7 @@ from .web_browser_service import (
 from .webui_service import HelperToolsDashboard
 
 PLUGIN_ID = "astrbot_plugin_helper_tools"
-PLUGIN_VERSION = "2.8.0"
+PLUGIN_VERSION = "2.8.1"
 
 ToolResult = str | CallToolResult
 _POKE_SYNTHETIC_CONTEXT_MARKER = "[戳一戳插件内部命令]"

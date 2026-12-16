@@ -174,8 +174,8 @@ class VoiceService:
     async def download_voice(self) -> Path:
         errors: list[str] = []
         sources = (
-            ("Elaina 哈基米语音", self._download_elaina),
             ("糖豆子哈基米音乐", self._download_tangdouz),
+            ("Elaina 哈基米语音", self._download_elaina),
         )
         for source_name, download in sources:
             try:
