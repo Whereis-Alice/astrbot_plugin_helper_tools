@@ -4,9 +4,11 @@ import asyncio
 import random
 import time
 import uuid
+from email.message import Message
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import astrbot.api.message_components as Comp
 from astrbot.api import logger
@@ -24,6 +26,66 @@ from .helper_utils import (
 )
 
 VOICE_TOOL_NAME = "send_random_voice"
+PRIMARY_HAKIMI_API = "https://i.elaina.vin/api/%E5%93%88%E5%9F%BA%E7%B1%B3"
+FALLBACK_HAKIMI_API = "https://api.tangdouz.com/zzz/hjm.php"
+_ALLOWED_LINK_HOSTS = {"file.tangdouz.com"}
+
+
+class _VoiceRedirectHandler(HTTPRedirectHandler):
+    """Only follow HTTPS redirects to the configured audio providers."""
+
+    def __init__(self, hosts: set[str]) -> None:
+        super().__init__()
+        self.hosts = hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, new_url):
+        _validate_provider_url(new_url, hosts=self.hosts)
+        return super().redirect_request(req, fp, code, msg, headers, new_url)
+
+
+def _validate_provider_url(url: str, *, hosts: set[str]) -> str:
+    if any(character.isspace() or ord(character) < 32 for character in url):
+        raise ValueError("语音服务返回了无效地址。")
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").casefold()
+    if (
+        parsed.scheme.casefold() != "https"
+        or host not in hosts
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.port not in (None, 443)
+    ):
+        raise ValueError("语音服务返回了不受信任的地址。")
+    return urlunsplit(("https", parsed.netloc, parsed.path, parsed.query, ""))
+
+
+def _fetch_provider_bytes_sync(
+    url: str, *, timeout_seconds: float, max_bytes: int, hosts: set[str]
+) -> tuple[bytes, str]:
+    safe_url = _validate_provider_url(url, hosts=hosts)
+    headers = {"User-Agent": "AstrBot HelperTools voice client", "Accept": "audio/*, text/plain, */*"}
+    request = Request(safe_url, headers=headers)
+    opener = build_opener(_VoiceRedirectHandler(hosts))
+    with opener.open(request, timeout=timeout_seconds) as response:
+        _validate_provider_url(response.geturl(), hosts=hosts)
+        content_type = Message()
+        content_type["content-type"] = response.headers.get("Content-Type", "")
+        data = response.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValueError(f"语音服务响应超过 {max_bytes} 字节限制。")
+        return data, content_type.get_content_type()
+
+
+async def _fetch_provider_bytes(
+    url: str, *, timeout_seconds: int, max_bytes: int, hosts: set[str]
+) -> tuple[bytes, str]:
+    return await asyncio.to_thread(
+        _fetch_provider_bytes_sync,
+        url,
+        timeout_seconds=timeout_seconds,
+        max_bytes=max_bytes,
+        hosts=hosts,
+    )
 
 
 class VoiceService:
@@ -48,10 +110,9 @@ class VoiceService:
         return read_bool(cfg(self.config, "voice", "commands_enabled", True), True)
 
     def api_url(self) -> str:
-        # Kept as an optional compatibility source for users with their own API.
+        """Optional custom direct-audio URL, used after the built-in providers."""
+
         url = clean_text(cfg(self.config, "voice", "api_url", ""))
-        # Older installations may have persisted the previous default. That
-        # endpoint currently returns 404, so don't silently keep calling it.
         try:
             parsed = urlsplit(url)
             if (
@@ -111,24 +172,95 @@ class VoiceService:
         return any(keyword and keyword in text for keyword in self.trigger_keywords())
 
     async def download_voice(self) -> Path:
-        # Directory enumeration and file reads can block on network-mounted or
-        # slow disks; keep them off AstrBot's event loop.
+        errors: list[str] = []
+        sources = (
+            ("Elaina 哈基米语音", self._download_elaina),
+            ("糖豆子哈基米音乐", self._download_tangdouz),
+        )
+        for source_name, download in sources:
+            try:
+                return await download()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - sources differ in HTTP/format errors
+                logger.warning("[HelperTools] %s voice source failed: %s", source_name, exc)
+                errors.append(f"{source_name}: {exc}")
+
+        # Use personal clips when neither built-in provider is available.
+        # Keep potentially slow directory access off AstrBot's event loop.
         local_files = await asyncio.to_thread(self.local_voice_files)
         if local_files:
             return random.choice(local_files)
 
-        url = self.api_url()
-        if not url:
-            raise FileNotFoundError(
-                f"本地语音库为空：请将音频文件放入 {self.library_dir()}，或配置自有语音 API。"
-            )
-        data, content_type = await fetch_bytes(
-            url,
+        custom_url = self.api_url()
+        if custom_url:
+            try:
+                data, content_type = await fetch_bytes(
+                    custom_url,
+                    timeout_seconds=self.timeout(),
+                    max_bytes=self.max_bytes(),
+                )
+                suffix = self._audio_suffix(data, content_type)
+                return await asyncio.to_thread(self._cache_voice, data, suffix)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - custom source is optional
+                logger.warning("[HelperTools] custom voice source failed: %s", exc)
+                errors.append(f"自定义语音源: {exc}")
+
+        detail = "；".join(errors)
+        raise RuntimeError(
+            f"本地语音库（{self.library_dir()}）没有可用音频，线上语音源也不可用。"
+            + (f"原因：{detail}" if detail else "")
+        )
+
+    async def _download_elaina(self) -> Path:
+        data, content_type = await _fetch_provider_bytes(
+            PRIMARY_HAKIMI_API,
             timeout_seconds=self.timeout(),
             max_bytes=self.max_bytes(),
+            hosts={"i.elaina.vin"},
         )
         suffix = self._audio_suffix(data, content_type)
         return await asyncio.to_thread(self._cache_voice, data, suffix)
+
+    async def _download_tangdouz(self) -> Path:
+        response, _content_type = await _fetch_provider_bytes(
+            FALLBACK_HAKIMI_API,
+            timeout_seconds=self.timeout(),
+            max_bytes=4096,
+            hosts={"api.tangdouz.com"},
+        )
+        target_url = self._parse_tangdouz_url(response)
+        data, content_type = await _fetch_provider_bytes(
+            target_url,
+            timeout_seconds=self.timeout(),
+            max_bytes=self.max_bytes(),
+            hosts=_ALLOWED_LINK_HOSTS,
+        )
+        suffix = self._audio_suffix(data, content_type)
+        return await asyncio.to_thread(self._cache_voice, data, suffix)
+
+    @staticmethod
+    def _parse_tangdouz_url(response: bytes) -> str:
+        """Normalize the provider's known HTTP links to HTTPS before download."""
+
+        try:
+            text = response.decode("utf-8").strip()
+        except UnicodeDecodeError as exc:
+            raise ValueError("糖豆子语音接口没有返回有效链接。") from exc
+        if not text or "\n" in text or "\r" in text:
+            raise ValueError("糖豆子语音接口没有返回单个音频链接。")
+        parsed = urlsplit(text)
+        if (
+            parsed.scheme.casefold() == "http"
+            and (parsed.hostname or "").casefold() == "file.tangdouz.com"
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port in (None, 80)
+        ):
+            text = urlunsplit(("https", "file.tangdouz.com", parsed.path, parsed.query, ""))
+        return _validate_provider_url(text, hosts=_ALLOWED_LINK_HOSTS)
 
     def _cache_voice(self, data: bytes, suffix: str) -> Path:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -152,7 +284,7 @@ class VoiceService:
             if not path.is_file() or path.suffix.lower() not in supported:
                 continue
             try:
-                if path.stat().st_size <= 0:
+                if not 0 < path.stat().st_size <= self.max_bytes():
                     continue
                 with path.open("rb") as audio_file:
                     prefix = audio_file.read(64)

@@ -44,6 +44,7 @@ from .anti_revoke_message import (
     extract_message_payload,
     is_group_message,
     is_group_recall,
+    normalize_message,
     sanitize_recall_message,
     unwrap_onebot_payload,
 )
@@ -600,7 +601,7 @@ class AntiRevokeService:
                     sender_name=_payload_value(sender_map, "card", "nickname")
                     or sender_id,
                     timestamp=read_int(looked_up.get("time"), int(time.time())),
-                    message=_json_safe(message),
+                    message=normalize_message(message),
                     cached_at=time.time(),
                 )
                 if _message_size(record.message) > self.max_message_bytes():
@@ -984,11 +985,7 @@ class AntiRevokeService:
         if failed:
             looked_up = await self._lookup_onebot_message(event, record.message_id)
             fresh_message = looked_up.get("message")
-            fresh_segments = (
-                _iter_image_segments(_json_safe(fresh_message))
-                if isinstance(fresh_message, (list, dict))
-                else []
-            )
+            fresh_segments = _iter_image_segments(normalize_message(fresh_message))
             segment_positions = {
                 key: index for index, (key, _segment) in enumerate(segments)
             }
@@ -1243,7 +1240,7 @@ class AntiRevokeService:
             sender_id=_payload_value(looked_up, "user_id", "sender_id") or sender_id,
             sender_name=_payload_value(sender_map, "card", "nickname"),
             timestamp=read_int(looked_up.get("time"), int(time.time())),
-            message=_json_safe(message),
+            message=normalize_message(message),
             cached_at=time.time(),
         )
         if _message_size(record.message) > self.max_message_bytes():
@@ -1310,7 +1307,7 @@ class AntiRevokeService:
                 sender_id=clean_text(data.get("sender_id")),
                 sender_name=clean_text(data.get("sender_name")),
                 timestamp=read_int(data.get("timestamp"), int(time.time())),
-                message=data.get("message", ""),
+                message=normalize_message(data.get("message", "")),
                 cached_at=float(data.get("cached_at", time.time())),
                 image_cache_files=image_cache_files,
             )

@@ -2631,7 +2631,7 @@
   "voice": {
     "type": "object",
     "description": "媒体与趣味 · 随机语音",
-    "hint": "设置语音来源、指令、自动关键词和缓存。",
+    "hint": "默认 Elaina 哈基米语音优先、糖豆子音乐回退，无需 API Key；还可配置本地素材及自定义备用源。",
     "ui_category": "媒体与趣味",
     "collapsed": true,
     "items": {
@@ -2654,13 +2654,13 @@
         "type": "string",
         "description": "备用语音 API URL",
         "default": "",
-        "hint": "优先从本地语音库随机发送；本地没有可用音频时才尝试此地址。留空即可完全使用本地语音库。"
+        "hint": "Elaina、糖豆子和本地语音库均不可用时才尝试此地址，需直接返回音频字节；留空即可使用内置双接口。"
       },
       "library_dir": {
         "type": "string",
         "description": "本地语音库目录",
         "default": "",
-        "hint": "将自己有权使用的 .mp3、.wav、.ogg、.silk、.amr 或 .flac 文件放入此目录。留空时使用插件数据目录下的 voice_library 文件夹。"
+        "hint": "两家内置接口不可用时使用的本地素材。支持 .mp3、.wav、.ogg、.silk、.amr、.flac；留空使用插件数据目录的 voice_library 文件夹。"
       },
       "command_prefixes": {
         "type": "list",

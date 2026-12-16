@@ -14,6 +14,60 @@ from .helper_utils import clean_text
 
 _IMAGE_SEGMENT_TYPES = {"image", "flash", "mface"}
 _STATIC_REPLY_LABEL = "\u3010\u5f15\u7528\u6d88\u606f\u3011"
+_CQ_SEGMENT = re.compile(r"\[CQ:([A-Za-z_]+)((?:,[^\]]*)?)\]")
+_CQ_ENTITY_REPLACEMENTS = {
+    "&#91;": "[",
+    "&#93;": "]",
+    "&#44;": ",",
+    "&amp;": "&",
+}
+
+
+def _decode_cq_entities_once(value: str, *, parameter: bool = False) -> str:
+    """Decode OneBot CQ entities once, without decoding newly exposed entities."""
+
+    return re.sub(
+        r"&#91;|&#93;|&#44;|&amp;" if parameter else r"&#91;|&#93;|&amp;",
+        lambda match: _CQ_ENTITY_REPLACEMENTS[match.group(0)],
+        value,
+    )
+
+
+def _parse_cq_string(value: str) -> Any:
+    """Convert CQ codes to OneBot segments while preserving surrounding text."""
+
+    matches = list(_CQ_SEGMENT.finditer(value))
+    segments: list[dict[str, Any]] = []
+    cursor = 0
+    for match in matches:
+        if match.start() > cursor:
+            segments.append(
+                _text_segment(_decode_cq_entities_once(value[cursor : match.start()]))
+            )
+
+        data: dict[str, str] = {}
+        for item in match.group(2).lstrip(",").split(","):
+            key, separator, raw_value = item.partition("=")
+            if separator:
+                data[key] = _decode_cq_entities_once(raw_value, parameter=True)
+        segment_type = match.group(1).casefold()
+        if segment_type == "text" and "text" in data:
+            segments.append(_text_segment(data["text"]))
+        else:
+            segments.append({"type": segment_type, "data": data})
+        cursor = match.end()
+
+    if cursor < len(value):
+        segments.append(_text_segment(_decode_cq_entities_once(value[cursor:])))
+    return segments
+
+
+def normalize_message(value: Any) -> Any:
+    """Normalize CQ strings once; structured segments already contain raw values."""
+
+    if isinstance(value, str):
+        return _parse_cq_string(value)
+    return _json_safe(value)
 
 
 def unwrap_onebot_payload(value: Any) -> dict[str, Any]:
@@ -232,6 +286,7 @@ def _merge_image_segment_references(
 
 
 def _merge_event_image_references(message: Any, event: Any) -> Any:
+    merged = normalize_message(message)
     components = _event_image_components(event)
     component_segments = [
         segment
@@ -239,8 +294,7 @@ def _merge_event_image_references(message: Any, event: Any) -> Any:
         if (segment := _component_to_segment(component)) is not None
     ]
     if not component_segments:
-        return message
-    merged = _json_safe(message)
+        return merged
     all_raw_images = _iter_image_segments(merged)
     raw_images = [
         (key, segment)
@@ -276,7 +330,7 @@ def _merge_event_image_references(message: Any, event: Any) -> Any:
 def extract_message_payload(payload: Mapping[str, Any], event: Any) -> Any:
     message = payload.get("message")
     if isinstance(message, (str, list, dict)):
-        return _json_safe(message)
+        return normalize_message(message)
     getter = getattr(event, "get_messages", None)
     components = getter() if callable(getter) else []
     if not isinstance(components, (list, tuple)):

@@ -13,6 +13,7 @@
 | `tools/history.py` | 当前群聊天历史检索的 LLM 工具类 |
 | `tools/__init__.py` | 汇总各功能的工具类，供入口注册 |
 | `tool_definitions.py` | LLM 工具共享常量、事件与配置辅助方法、结果转换和临时上下文标记；不再定义工具类 |
+| `anti_revoke_message.py` | OneBot 原始载荷、CQ 字符串与图文消息段的纯解析和规范化 |
 | `*_service.py` | 各功能的配置、业务逻辑和资源管理 |
 | `onebot_compat.py`、`platform_support.py` | OneBot 兼容调用与平台边界 |
 | `command_routing.py`、`helper_utils.py` | 寻址、配置读取、网络及通用辅助函数 |

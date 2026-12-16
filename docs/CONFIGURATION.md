@@ -94,7 +94,7 @@ python -m playwright install chromium
 
 ## 其它常用配置
 
-- 语音：`library_dir` 设置素材库，`api_url` 是空库时的可选备用源，[设置方法](USAGE.md#随机语音)。
+- 语音：默认 Elaina 优先、糖豆子回退；`library_dir` 和 `api_url` 是两家均不可用时的额外后备，[设置方法](USAGE.md#随机语音)。
 - 壁纸：`libraries` 设目录、命令、文案与子目录扫描，[图库管理](USAGE.md#壁纸与图库)。
 - Steam：`appid_auto_parse_mode` 默认需要唤醒词缀，裸数字不会自动查游戏；商店链接由 `auto_parse_links` 独立控制。
 - 自动换头像：在 `qq_avatar.auto_change` 配置目录、五段 Cron 和可选 `platform_id`。头像池放在 AstrBot 能读取的位置。

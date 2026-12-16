@@ -20,7 +20,7 @@ https://github.com/Whereis-Alice/astrbot_plugin_helper_tools
 
 1. 进入控制台，按需开启模块。防撤回、群聊历史、X/Twitter、网页浏览、点赞和戳一戳默认关闭。
 2. 用 `/qq_avatar` 测试 QQ 头像查询。本文用 `/` 举例；你的 AstrBot 前缀不同，请换成实际前缀。
-3. 要用随机语音，先把音频放入插件数据目录下的 `voice_library` 文件夹，再发 `/随机语音`。[语音库设置](docs/USAGE.md#随机语音)
+3. 发送 `/随机语音` 即可随机播放哈基米音乐，无需填写 API Key。[语音来源与设置](docs/USAGE.md#随机语音)
 4. 保存配置后，涉及定时任务、浏览器或缓存等设置时重载一次插件。
 
 普通群聊命令需要 AstrBot 前缀；私聊、@ 当前 Bot 或引用当前 Bot 的消息可以直接发命令正文。配置好的「赞我」裸词触发按其独立规则执行。
@@ -32,7 +32,7 @@ https://github.com/Whereis-Alice/astrbot_plugin_helper_tools
 | QQ 资料与互动 | 查头像、用户资料、群成员和群详情；名片点赞、戳一戳、自动换头像和管理员资料管理 |
 | 消息与对话 | 群消息防撤回、当前群历史检索与自动回顾、引用图片来源标注、唤醒与防抖控制 |
 | 查询资料 | 公开网页读取、X/Twitter 账号与推文、Steam 游戏、Anime1 更新 |
-| 图片与语音 | 本地随机语音、壁纸抽图与存图、图库管理、收款码 |
+| 图片与语音 | 哈基米随机语音、壁纸抽图与存图、图库管理、收款码 |
 | 当前环境 | 时间、节假日、农历、平台和可选的群内身份信息 |
 
 各模块可单独关闭。支持模型调用的模块还可以单独关闭 LLM 工具，不影响手动命令。
@@ -55,7 +55,7 @@ https://github.com/Whereis-Alice/astrbot_plugin_helper_tools
 
 ## 详细说明
 
-- [命令与上手指南](docs/USAGE.md)：语音库、壁纸、点赞、戳一戳和管理员命令。
+- [命令与上手指南](docs/USAGE.md)：随机语音、壁纸、点赞、戳一戳和管理员命令。
 - [模块与配置](docs/CONFIGURATION.md)：常用配置、模型工具、网页与 X/Twitter 设置。
 - [消息保存与恢复](docs/MESSAGES.md)：防撤回、群聊历史、引用图片及保留范围。
 - [平台兼容](docs/PLATFORMS.md)：OneBot、QQ 官方机器人、Docker 和语音依赖。

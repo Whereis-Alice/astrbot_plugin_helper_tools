@@ -78,7 +78,7 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertIn('src="./logo.png?v=', markup)
         self.assertIn('class="brand-mark"', markup)
         self.assertIn('rel="icon"', markup)
-        self.assertIn('href="./logo-mark.svg?v=', markup)
+        self.assertIn('type="image/png" href="./logo.png?v=', markup)
 
 
 if __name__ == "__main__":

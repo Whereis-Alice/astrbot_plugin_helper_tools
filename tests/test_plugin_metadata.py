@@ -44,7 +44,7 @@ class PluginVersionConsistencyTests(unittest.TestCase):
         markup = (WEBUI_ROOT / "index.html").read_text(encoding="utf-8")
         version = _metadata_version()
 
-        for asset in ("style.css", "app.js", "logo-mark.svg"):
+        for asset in ("style.css", "app.js", "logo.png"):
             self.assertIn(f"{asset}?v={version}", markup)
         self.assertEqual(set(re.findall(r"\?v=([^\"'&]+)", markup)), {version})
 
